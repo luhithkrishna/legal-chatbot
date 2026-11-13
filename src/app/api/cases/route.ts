@@ -37,7 +37,6 @@ function normalizeLineItem(raw: Record<string, unknown>): LedgerLineItem {
   let rate = Number(raw.rate ?? raw.unit_price ?? 0) || 0;
   let total_amount = Number(raw.total_amount ?? raw.total ?? raw.amount ?? 0) || 0;
 
-  // Deterministic Two-Way Math Guardrail: Never allow 0 if the other is provided
   if (rate <= 0 && total_amount > 0) {
     rate = Number((total_amount / qty).toFixed(2));
   } else if (total_amount <= 0 && rate > 0) {
@@ -65,7 +64,6 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const tenant_key = String(body.tenant_key || body.key || 'demo123');
 
-    // Polymorphic Parser: Accept BOTH items[] array AND single top-level item fields
     let normalizedItems: LedgerLineItem[] = [];
     if (Array.isArray(body.items) && body.items.length > 0) {
       normalizedItems = body.items.map((it: Record<string, unknown>) => normalizeLineItem(it));
@@ -86,17 +84,17 @@ export async function POST(req: NextRequest) {
       id: `case-${Date.now()}`,
       tenant_key,
       client_name: String(body.client_name || 'Citizen Case File'),
-      case_domain: String(body.case_domain || 'Road Accident & Traffic'),
-      statutory_section: String(body.statutory_section || 'BNS Sec 281 / Sec 125'),
+      case_domain: String(body.case_domain || 'Police, Arrest & Bail Rights'),
+      statutory_section: String(body.statutory_section || 'BNSS Sec 35 / MV Act Sec 130'),
       status: body.status === 'confirmed' ? 'confirmed' : 'draft',
       role_perspective: body.role_perspective === 'Accused / Defense' ? 'Accused / Defense' : 'Victim / Claimant',
-      conviction_or_win_score: Math.min(99, Math.max(5, Number(body.conviction_or_win_score ?? 72))),
+      conviction_or_win_score: Math.min(99, Math.max(5, Number(body.conviction_or_win_score ?? 73.5))),
       items: normalizedItems,
       gross_liability,
       paid_upfront_compounding,
       remaining_exposure,
       created_at: new Date().toISOString(),
-      notes: String(body.notes || 'Created via Deterministic Legal Triage Engine')
+      notes: String(body.notes || 'Created via Deterministic Legal Engine')
     };
 
     if (!memoryStore[tenant_key]) memoryStore[tenant_key] = [];

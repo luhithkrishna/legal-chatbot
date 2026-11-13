@@ -3,15 +3,14 @@ import { LawSection, HINGLISH_SYNONYM_MAP, LEGACY_TO_MODERN_MAP, LegacyMapping }
 const STOP_WORDS = new Set([
   'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
   'in', 'on', 'at', 'to', 'for', 'with', 'about', 'against', 'between',
-  'into', 'through', 'during', 'before', 'after', 'above', 'below', 'from',
-  'up', 'down', 'of', 'off', 'over', 'under', 'again', 'further', 'then',
-  'once', 'here', 'there', 'when', 'where', 'why', 'how', 'all', 'any',
-  'both', 'each', 'few', 'more', 'most', 'other', 'some', 'such', 'only',
-  'own', 'same', 'so', 'than', 'too', 'very', 'can', 'will', 'just', 'should',
-  'now', 'my', 'me', 'i', 'we', 'our', 'you', 'your', 'he', 'him', 'his',
-  'she', 'her', 'it', 'its', 'they', 'them', 'their', 'what', 'which', 'who',
-  'whom', 'this', 'that', 'these', 'those', 'am', 'have', 'has', 'had', 'do',
-  'does', 'did', 'but', 'if', 'or', 'because', 'as', 'until', 'while'
+  'into', 'through', 'during', 'before', 'after', 'from', 'up', 'down',
+  'of', 'off', 'over', 'under', 'then', 'once', 'here', 'there', 'when',
+  'where', 'why', 'how', 'all', 'any', 'both', 'each', 'more', 'most',
+  'other', 'some', 'such', 'only', 'own', 'same', 'so', 'than', 'too',
+  'very', 'can', 'will', 'just', 'should', 'now', 'my', 'me', 'i', 'we',
+  'our', 'you', 'your', 'he', 'him', 'his', 'she', 'her', 'it', 'its',
+  'they', 'them', 'their', 'what', 'which', 'who', 'this', 'that', 'am',
+  'have', 'has', 'had', 'do', 'does', 'did', 'but', 'if', 'or', 'as'
 ]);
 
 export function stemWord(word: string): string {
@@ -33,15 +32,12 @@ export interface TokenizationResult {
   extractedNumbers: {
     rupeeAmount: number | null;
     daysElapsed: number | null;
-    yearsCount: number | null;
-    sqftArea: number | null;
   };
 }
 
 export function tokenizeAndExpand(text: string): TokenizationResult {
   const lower = text.toLowerCase();
 
-  // 1. Extract numbers logically from free-text user input
   let rupeeAmount: number | null = null;
   const rsMatch = lower.match(/(?:rs\.?|₹|inr)\s*([0-9,]+)|([0-9,]+)\s*(?:rupees|rs|lakh|lakhs)/i);
   if (rsMatch) {
@@ -55,15 +51,6 @@ export function tokenizeAndExpand(text: string): TokenizationResult {
   if (daysMatch) daysElapsed = Number(daysMatch[1]);
   else if (monthsMatch) daysElapsed = Number(monthsMatch[1]) * 30;
 
-  let yearsCount: number | null = null;
-  const yearsMatch = lower.match(/(\d+)\s*(?:years?|yrs?)/i);
-  if (yearsMatch) yearsCount = Number(yearsMatch[1]);
-
-  let sqftArea: number | null = null;
-  const sqftMatch = lower.match(/(\d+)\s*(?:sq\.?\s*ft|sqft)/i);
-  if (sqftMatch) sqftArea = Number(sqftMatch[1]);
-
-  // 2. Check Hinglish & Colloquial Synonym Dictionary
   const expandedSynonyms: string[] = [];
   Object.entries(HINGLISH_SYNONYM_MAP).forEach(([phrase, expansions]) => {
     if (lower.includes(phrase)) {
@@ -71,7 +58,6 @@ export function tokenizeAndExpand(text: string): TokenizationResult {
     }
   });
 
-  // 3. Check Legacy-to-Modern Statutory Cross-Mapper
   const matchedLegacyMappings: LegacyMapping[] = [];
   LEGACY_TO_MODERN_MAP.forEach((mapping) => {
     const codeTokens = mapping.legacyCode.toLowerCase().split(/[\s/]+/);
@@ -81,7 +67,6 @@ export function tokenizeAndExpand(text: string): TokenizationResult {
     }
   });
 
-  // 4. Clean & Stem
   const rawWords = (lower + ' ' + expandedSynonyms.join(' '))
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
@@ -95,102 +80,10 @@ export function tokenizeAndExpand(text: string): TokenizationResult {
     stemmedTokens,
     expandedSynonyms: Array.from(new Set(expandedSynonyms)),
     matchedLegacyMappings,
-    extractedNumbers: { rupeeAmount, daysElapsed, yearsCount, sqftArea }
+    extractedNumbers: { rupeeAmount, daysElapsed }
   };
 }
 
-// Supervised Naive Bayes Classifier (100% Transparent Probability Math)
-export interface NaiveBayesPrediction {
-  predictedDomain: LawSection['domain'];
-  confidencePct: number;
-  allScores: { domain: LawSection['domain']; probabilityPct: number; topContributingWords: { word: string; weight: number }[] }[];
-}
-
-export function runNaiveBayesClassifier(
-  queryTokens: string[],
-  trainingData: { text: string; domain: LawSection['domain'] }[]
-): NaiveBayesPrediction {
-  const domains: LawSection['domain'][] = [
-    'Road Accident & Traffic',
-    'Property, Rent & RERA',
-    'Tax & GST Offenses',
-    'Cyber, Bank & Cheque',
-    'Consumer & E-Commerce',
-    'Police, Arrest & Bail Rights',
-    'Women, Senior Citizen & Labour'
-  ];
-
-  const wordCountsByDomain: Record<string, Record<string, number>> = {};
-  const totalWordsByDomain: Record<string, number> = {};
-  const docCountByDomain: Record<string, number> = {};
-  const vocabulary = new Set<string>();
-
-  domains.forEach((d) => {
-    wordCountsByDomain[d] = {};
-    totalWordsByDomain[d] = 0;
-    docCountByDomain[d] = 0;
-  });
-
-  trainingData.forEach((item) => {
-    docCountByDomain[item.domain] = (docCountByDomain[item.domain] || 0) + 1;
-    const tokens = tokenizeAndExpand(item.text).stemmedTokens;
-    tokens.forEach((t) => {
-      vocabulary.add(t);
-      wordCountsByDomain[item.domain][t] = (wordCountsByDomain[item.domain][t] || 0) + 1;
-      totalWordsByDomain[item.domain] += 1;
-    });
-  });
-
-  const vocabSize = Math.max(vocabulary.size, 1);
-  const totalDocs = Math.max(trainingData.length, 1);
-
-  const rawLogScores: { domain: LawSection['domain']; logScore: number; topContributingWords: { word: string; weight: number }[] }[] = domains.map((domain) => {
-    const prior = Math.log((docCountByDomain[domain] + 1) / (totalDocs + domains.length));
-    let logSum = prior;
-    const wordWeights: { word: string; weight: number }[] = [];
-
-    queryTokens.forEach((tok) => {
-      const count = wordCountsByDomain[domain][tok] || 0;
-      // Laplace Smoothing
-      const prob = (count + 1) / (totalWordsByDomain[domain] + vocabSize);
-      const weight = Number((Math.log(prob) + 5).toFixed(2));
-      logSum += Math.log(prob);
-      if (count > 0) {
-        wordWeights.push({ word: tok, weight: Number((count * 2.4).toFixed(1)) });
-      }
-    });
-
-    return {
-      domain,
-      logScore: logSum,
-      topContributingWords: wordWeights.sort((a, b) => b.weight - a.weight).slice(0, 5)
-    };
-  });
-
-  // Softmax normalization to percentages
-  const maxLog = Math.max(...rawLogScores.map((s) => s.logScore));
-  const expScores = rawLogScores.map((s) => ({
-    ...s,
-    exp: Math.exp(s.logScore - maxLog)
-  }));
-  const sumExp = expScores.reduce((acc, s) => acc + s.exp, 0) || 1;
-
-  const allScores = expScores
-    .map((s) => ({
-      domain: s.domain,
-      probabilityPct: Number(((s.exp / sumExp) * 100).toFixed(1)),
-      topContributingWords: s.topContributingWords
-    }))
-    .sort((a, b) => b.probabilityPct - a.probabilityPct);
-
-  return {
-    predictedDomain: allScores[0].domain,
-    confidencePct: allScores[0].probabilityPct,
-    allScores
-  };
-}
-
-// BM25 + TF-IDF + Cosine Similarity Vector Engine
 export interface RetrievalMatch {
   section: LawSection;
   bm25Score: number;
@@ -206,20 +99,18 @@ export function retrieveLawSections(
   b: number = 0.75
 ): {
   tokenization: TokenizationResult;
-  naiveBayes: NaiveBayesPrediction;
   matches: RetrievalMatch[];
 } {
   const tokenization = tokenizeAndExpand(query);
   const queryTokens = tokenization.stemmedTokens;
 
-  // Build document token lists
   const docTokensList = corpus.map((sec) => {
     const combinedText = [
       sec.title,
       sec.actName,
       sec.sectionNumber,
       sec.legacyReference,
-      sec.verbatimSummary,
+      sec.primaryStatutoryRule,
       sec.keywords.join(' '),
       sec.accusedExemptionPlaybook.join(' '),
       sec.victimActionPlaybook.join(' ')
@@ -230,7 +121,6 @@ export function retrieveLawSections(
   const N = corpus.length;
   const avgDocLen = docTokensList.reduce((sum, toks) => sum + toks.length, 0) / Math.max(N, 1);
 
-  // Document frequency per term
   const df: Record<string, number> = {};
   docTokensList.forEach((toks) => {
     const unique = new Set(toks);
@@ -260,7 +150,6 @@ export function retrieveLawSections(
       const docFreq = df[qTerm] || 0;
       const idf = Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
 
-      // BM25 Formula
       if (termFreqInDoc > 0) {
         const numerator = termFreqInDoc * (k1 + 1);
         const denominator = termFreqInDoc + k1 * (1 - b + b * (docLen / avgDocLen));
@@ -269,7 +158,6 @@ export function retrieveLawSections(
         matchedTerms.push({ term: qTerm, termWeight: Number(termBm25.toFixed(2)) });
       }
 
-      // TF-IDF Cosine components
       const qTfIdf = idf;
       const dTfIdf = (termFreqInDoc / docLen) * idf;
       dotProduct += qTfIdf * dTfIdf;
@@ -299,9 +187,12 @@ export function retrieveLawSections(
   const maxBm25 = Math.max(...rawMatches.map((m) => m.bm25Score), 0.001);
   const matches: RetrievalMatch[] = rawMatches
     .map((m) => {
-      const normalizedBm25 = m.bm25Score > 0 ? Math.min(100, (m.bm25Score / Math.max(maxBm25, 3.5)) * 88) : 0;
+      const normalizedBm25 = m.bm25Score > 0 ? Math.min(100, (m.bm25Score / Math.max(maxBm25, 3.0)) * 88) : 0;
       const cosineBoost = Math.min(100, m.cosineScore * 140);
-      const combined = m.matchedTerms.length === 0 ? 0 : Math.min(98, Number((normalizedBm25 * 0.65 + cosineBoost * 0.35).toFixed(1)));
+      const combined =
+        m.matchedTerms.length === 0
+          ? 0
+          : Math.min(98.5, Number((normalizedBm25 * 0.65 + cosineBoost * 0.35).toFixed(1)));
       return {
         ...m,
         combinedConfidencePct: combined
@@ -309,18 +200,9 @@ export function retrieveLawSections(
     })
     .sort((a, b) => b.combinedConfidencePct - a.combinedConfidencePct);
 
-  const naiveBayes = runNaiveBayesClassifier(
-    queryTokens,
-    corpus.map((c) => ({
-      text: [c.title, c.keywords.join(' '), c.verbatimSummary].join(' '),
-      domain: c.domain
-    }))
-  );
-
-  return { tokenization, naiveBayes, matches };
+  return { tokenization, matches };
 }
 
-// Regex Bare Act PDF Section Splitter & Auto-Deduplicator
 export function parseBareActTextIntoSections(
   rawText: string,
   fileName: string,
@@ -339,10 +221,10 @@ export function parseBareActTextIntoSections(
   const newSections: LawSection[] = [];
   let skippedDuplicates = 0;
 
-  chunks.slice(0, 60).forEach((chunk, index) => {
+  chunks.slice(0, 50).forEach((chunk, index) => {
     const headerMatch = chunk.match(/^((?:Section|Article)\s+\d+[A-Z]?)[.:\s-]+([^\n.]{5,90})/i);
-    const sectionNumber = headerMatch ? headerMatch[1].trim() : `Section Chunk #${index + 1}`;
-    const title = headerMatch ? headerMatch[2].trim() : `${actCleanName} — Statutory Provision #${index + 1}`;
+    const sectionNumber = headerMatch ? headerMatch[1].trim() : `Section #${index + 1}`;
+    const title = headerMatch ? headerMatch[2].trim() : `${actCleanName} — Provision #${index + 1}`;
 
     const dedupKey = (actCleanName + '|' + sectionNumber).toLowerCase();
     if (existingKeys.has(dedupKey)) {
@@ -351,55 +233,63 @@ export function parseBareActTextIntoSections(
     }
     existingKeys.add(dedupKey);
 
-    const lower = chunk.toLowerCase();
-    let domain: LawSection['domain'] = 'Police, Arrest & Bail Rights';
-    if (lower.includes('motor') || lower.includes('driving') || lower.includes('vehicle')) domain = 'Road Accident & Traffic';
-    else if (lower.includes('tax') || lower.includes('income') || lower.includes('gst')) domain = 'Tax & GST Offenses';
-    else if (lower.includes('property') || lower.includes('possession') || lower.includes('rera') || lower.includes('tenancy')) domain = 'Property, Rent & RERA';
-    else if (lower.includes('consumer') || lower.includes('goods') || lower.includes('unfair trade')) domain = 'Consumer & E-Commerce';
-    else if (lower.includes('cheque') || lower.includes('computer') || lower.includes('electronic')) domain = 'Cyber, Bank & Cheque';
-    else if (lower.includes('gratuity') || lower.includes('woman') || lower.includes('senior')) domain = 'Women, Senior Citizen & Labour';
-
-    const fineMatch = chunk.match(/([0-9,]+)\s*rupees/i);
-    const maxFineNumeric = fineMatch ? Number(fineMatch[1].replace(/,/g, '')) : 5000;
-
     const words = tokenizeAndExpand(chunk).cleanedTokens.slice(0, 18);
 
     newSections.push({
       id: `uploaded-${Date.now()}-${index}`,
+      chipLabel: sectionNumber,
+      chipIcon: 'file',
+      sampleQuery: `What does ${sectionNumber} of ${actCleanName} state?`,
+      activeJurisdictionLabel: `${actCleanName} (Official Bare Act PDF)`,
       actName: actCleanName,
       sectionNumber,
-      legacyReference: 'Uploaded Official Bare Act PDF Provision',
+      legacyReference: 'Indexed from Local Bare Act PDF',
       title,
-      domain,
-      isCriminal: lower.includes('imprisonment') || lower.includes('offence'),
-      cognizable: lower.includes('cognizable') ? 'Cognizable' : 'Civil / N/A',
-      bailable: lower.includes('non-bailable') ? 'Non-Bailable' : 'Bailable',
-      compoundable: 'Refer to BNSS First Schedule / Statutory Compounding Clause',
-      maxPunishment: lower.includes('imprisonment') ? 'Statutory Imprisonment & Fine as per Bare Act text' : 'Statutory Civil / Regulatory Remedy',
-      maxFineNumeric,
+      shieldBadgeLabel: 'Statutory Provision',
+      domain: 'Police, Arrest & Bail Rights',
+      isCriminal: chunk.toLowerCase().includes('imprisonment'),
+      cognizable: chunk.toLowerCase().includes('cognizable') ? 'Cognizable' : 'Civil / N/A',
+      bailable: chunk.toLowerCase().includes('non-bailable') ? 'Non-Bailable' : 'Bailable',
+      compoundable: 'Refer to BNSS First Schedule',
+      maxPunishment: 'As prescribed in the statutory text below',
+      maxFineNumeric: 10000,
       limitationDays: 90,
-      limitationLabel: 'Standard Statutory Limitation Period',
-      verbatimSummary: chunk.slice(0, 650),
+      limitationLabel: 'Standard Statutory Period',
+      primaryStatutoryRule: chunk.slice(0, 520),
+      subHighlights: [
+        {
+          iconType: 'shield',
+          title: 'Statutory Mandate',
+          description: `Extracted directly from ${fileName} (${sectionNumber}).`
+        },
+        {
+          iconType: 'file',
+          title: 'Evidentiary Requirement',
+          description: 'Requires documentary or BSA Section 63(4) certified electronic records.'
+        }
+      ],
+      specialProtectionBanner:
+        'Special Protection: Eligible citizens may claim 100% Free Legal Aid under Section 12 of the Legal Services Authorities Act (Helpline 15100).',
+      remedyFooterText: `Remedy: Invoke ${sectionNumber} of ${actCleanName} before the competent forum.`,
       accusedExemptionPlaybook: [
-        'Verify statutory ingredients and General Exceptions (BNS Sec 14–44) or Limitation bars.',
-        'Check compounding eligibility under BNSS Sec 359 or Notice of Appearance under BNSS Sec 35.'
+        'Verify statutory ingredients, notice periods, and General Exceptions (BNS Sec 14–44).'
       ],
       victimActionPlaybook: [
-        'Preserve documentary & electronic proof with a BSA Section 63(4) Part A & Part B Certificate.',
-        'Approach jurisdictional authority or call NALSA Free Legal Aid (15100).'
+        'Preserve certified records and approach the jurisdictional authority or DLSA (15100).'
       ],
-      requiredDocuments: ['Certified copy of relevant records', 'Identity & address proof', 'BSA Section 63(4) Electronic Certificate'],
-      officialHelpline: { name: 'NALSA Free Legal Aid Helpline', phone: '15100', portal: 'https://indiacode.nic.in' },
+      requiredDocuments: ['Certified copy of relevant records', 'BSA Section 63(4) Certificate'],
+      officialHelpline: { name: 'NALSA Legal Aid', phone: '15100', portal: 'https://indiacode.nic.in' },
       keywords: Array.from(new Set(words)),
-      decisionTree: [
+      ingredients: [
+        { id: `u-ing-1-${index}`, label: 'Documentary / Electronic proof available', weightDelta: 25, defaultChecked: true },
+        { id: `u-ing-2-${index}`, label: 'Within statutory limitation window', weightDelta: 20, defaultChecked: true }
+      ],
+      provisions: [
         {
-          id: 'doc_proof',
-          question: 'Do you have documentary or Section 63 BSA certified electronic proof for this section?',
-          options: [
-            { label: 'Yes — Certified proof available', scoreDelta: 25, explanation: 'Satisfies primary burden of proof under BSA 2023.' },
-            { label: 'No — Only oral statement so far', scoreDelta: -15, explanation: 'Gather written/electronic records to strengthen statutory compliance.' }
-          ]
+          actHeader: actCleanName.toUpperCase(),
+          badge: 'Binding',
+          sectionTitle: `${sectionNumber} — ${title.slice(0, 45)}`,
+          bodyText: chunk.slice(0, 320)
         }
       ]
     });

@@ -1,21 +1,42 @@
-export interface DecisionQuestion {
+export interface IngredientCheckbox {
   id: string;
-  question: string;
-  options: {
-    label: string;
-    scoreDelta: number;
-    explanation: string;
-    exemptionNote?: string;
-  }[];
+  label: string;
+  weightDelta: number;
+  defaultChecked?: boolean;
+}
+
+export interface ProvisionCard {
+  actHeader: string;
+  badge: 'Binding' | 'Shield' | 'Remedy' | 'Protective';
+  sectionTitle: string;
+  bodyText: string;
+}
+
+export interface SubHighlightCard {
+  iconType: 'key' | 'home' | 'shield' | 'alert' | 'file' | 'clock';
+  title: string;
+  description: string;
 }
 
 export interface LawSection {
   id: string;
+  chipLabel: string;
+  chipIcon: string;
+  sampleQuery: string;
+  activeJurisdictionLabel: string;
   actName: string;
   sectionNumber: string;
   legacyReference: string;
   title: string;
-  domain: 'Road Accident & Traffic' | 'Property, Rent & RERA' | 'Tax & GST Offenses' | 'Cyber, Bank & Cheque' | 'Consumer & E-Commerce' | 'Police, Arrest & Bail Rights' | 'Women, Senior Citizen & Labour';
+  shieldBadgeLabel: string;
+  domain:
+    | 'Police, Arrest & Bail Rights'
+    | 'Road Accident & Traffic'
+    | 'Property, Rent & RERA'
+    | 'Tax & GST Offenses'
+    | 'Cyber, Bank & Cheque'
+    | 'Consumer & E-Commerce'
+    | 'Women, Senior Citizen & Labour';
   isCriminal: boolean;
   cognizable: 'Cognizable' | 'Non-Cognizable' | 'Civil / N/A';
   bailable: 'Bailable' | 'Non-Bailable' | 'Civil / N/A';
@@ -24,13 +45,17 @@ export interface LawSection {
   maxFineNumeric: number;
   limitationDays: number;
   limitationLabel: string;
-  verbatimSummary: string;
+  primaryStatutoryRule: string;
+  subHighlights: [SubHighlightCard, SubHighlightCard];
+  specialProtectionBanner: string;
+  remedyFooterText: string;
   accusedExemptionPlaybook: string[];
   victimActionPlaybook: string[];
   requiredDocuments: string[];
   officialHelpline: { name: string; phone: string; portal: string };
   keywords: string[];
-  decisionTree: DecisionQuestion[];
+  ingredients: IngredientCheckbox[];
+  provisions: ProvisionCard[];
 }
 
 export interface LegacyMapping {
@@ -41,466 +66,616 @@ export interface LegacyMapping {
 }
 
 export const LEGACY_TO_MODERN_MAP: LegacyMapping[] = [
-  { legacyCode: 'IPC 279 / IPC 337 / IPC 338', modernCode: 'BNS Section 281 & Section 125', topic: 'Rash & Negligent Driving Causing Hurt', keyChange: 'BNS 281 covers rash driving (up to 6m jail); BNS 125 covers endangering life causing hurt/grievous hurt.' },
-  { legacyCode: 'IPC 304A', modernCode: 'BNS Section 106(1) & 106(2)', topic: 'Causing Death by Negligence / Hit & Run', keyChange: 'BNS 106(1) raises punishment up to 5 years; 106(2) covers fleeing scene without reporting to police/magistrate.' },
-  { legacyCode: 'IPC 420', modernCode: 'BNS Section 318(4)', topic: 'Cheating & Dishonestly Inducing Delivery of Property', keyChange: 'Replaces IPC 420; punishable up to 7 years imprisonment and fine.' },
-  { legacyCode: 'IPC 441 / IPC 447 / IPC 448', modernCode: 'BNS Section 329', topic: 'Criminal Trespass & House Trespass (Property Kabza)', keyChange: 'Consolidates criminal and house trespass with fines up to Rs 5,000 and imprisonment up to 3 months to 1 year.' },
-  { legacyCode: 'CrPC 41 & CrPC 41A Notice', modernCode: 'BNSS Section 35', topic: 'Mandatory Notice of Appearance & Senior Citizen Arrest Shield', keyChange: 'Mandatory Notice for <7 yr offenses; adds Sec 35(7) requiring DSP permission before arresting anyone 60+ or infirm in <3 yr offenses.' },
-  { legacyCode: 'CrPC 50 & CrPC 57', modernCode: 'BNSS Sections 47, 48 & 58', topic: 'Grounds of Arrest, Relative Intimation & 24-Hour Magistrate Rule', keyChange: 'Mandates police station register entry of nominated relative and strict 24-hour Magistrate production.' },
-  { legacyCode: 'CrPC 154 FIR', modernCode: 'BNSS Section 173', topic: 'Zero FIR & 3-Day e-FIR Physical Signature Rule', keyChange: 'Statutorily legalizes Zero FIR anywhere and e-FIR (must be physically signed within 3 days to remain valid).' },
-  { legacyCode: 'CrPC 167 Default Bail', modernCode: 'BNSS Section 187', topic: '60/90-Day Default Bail & Police Remand in Tranches', keyChange: '15-day police custody allowed in parts during first 40/60 days; 90-day limit only if minimum sentence >= 10 yrs or life/death.' },
-  { legacyCode: 'CrPC 436 & CrPC 436A', modernCode: 'BNSS Sections 478 & 479', topic: '7-Day Indigent Bail & 1/3rd First-Time Offender Bail', keyChange: 'Sec 478 mandates personal bond after 7 days if indigent; Sec 479 releases first-time offenders at 1/3rd max sentence (barred if multiple FIRs).' },
-  { legacyCode: 'CrPC 438 Anticipatory Bail', modernCode: 'BNSS Section 482', topic: 'Pre-Arrest Anticipatory Bail', keyChange: 'Streamlines pre-arrest bail application before Sessions Court or High Court.' },
-  { legacyCode: 'Evidence Act Section 65B', modernCode: 'BSA Section 63(4) & Schedule', topic: 'WhatsApp, CCTV & Electronic Evidence Certificate', keyChange: 'Splits electronic proof certificate into Part A (Device Owner) and Part B (Expert + SHA-256 Cryptographic Hash Value).' },
-  { legacyCode: 'Income Tax Act 1961 Sec 270A & 270AA', modernCode: 'Income-tax Act 2025 Sections 439 & 440', topic: '50% Under-Reporting / 200% Misreporting Penalty & Immunity', keyChange: 'Sec 439 imposes 50% or 200% penalty; Sec 440 grants 100% penalty & prosecution immunity if base tax + interest paid within 30 days.' }
+  {
+    legacyCode: 'CrPC 41 & CrPC 41A Notice',
+    modernCode: 'BNSS Section 35',
+    topic: 'Mandatory Notice of Appearance & Senior Citizen Shield',
+    keyChange: 'Mandates Notice before arrest for <7 yr offenses; Sec 35(7) requires DSP permission before arresting anyone 60+ or infirm in <3 yr cases.'
+  },
+  {
+    legacyCode: 'IPC 279 / 337 / 338 / 304A',
+    modernCode: 'BNS Sections 281, 125 & 106',
+    topic: 'Rash Driving, Grievous Hurt & Hit-and-Run',
+    keyChange: 'BNS 281 covers rash driving; BNS 125 covers hurt/grievous hurt; BNS 106(1)/(2) covers death by negligence and fleeing scene.'
+  },
+  {
+    legacyCode: 'CrPC 154 FIR',
+    modernCode: 'BNSS Section 173',
+    topic: 'Zero FIR & 3-Day e-FIR Physical Signature Rule',
+    keyChange: 'Codifies Zero FIR at any police station and e-FIR (informant must physically sign within 3 days to validate).'
+  },
+  {
+    legacyCode: 'CrPC 436 & CrPC 436A',
+    modernCode: 'BNSS Sections 478 & 479',
+    topic: '7-Day Indigent Bail & 1/3rd First-Time Offender Bail',
+    keyChange: 'Sec 478 grants personal bond after 7 days; Sec 479 releases first-time offenders at 1/3rd sentence (barred if multiple FIRs).'
+  },
+  {
+    legacyCode: 'Evidence Act Section 65B',
+    modernCode: 'BSA Section 63(4) & Schedule',
+    topic: 'WhatsApp, CCTV & Electronic Proof Certificate',
+    keyChange: 'Splits certificate into Part A (Device Custodian) and Part B (Expert + SHA-256 Cryptographic Hash Value).'
+  },
+  {
+    legacyCode: 'IPC 420',
+    modernCode: 'BNS Section 318(4)',
+    topic: 'Cheating & Dishonestly Inducing Delivery of Property',
+    keyChange: 'Replaces IPC 420; punishable up to 7 years imprisonment and fine.'
+  },
+  {
+    legacyCode: 'IPC 441 / 447 / 448',
+    modernCode: 'BNS Section 329',
+    topic: 'Criminal & House Trespass (Land/House Kabza)',
+    keyChange: 'Consolidates criminal and house trespass; pairs with Specific Relief Act Section 6 (6-month recovery suit).'
+  },
+  {
+    legacyCode: 'Income Tax Act 1961 Sec 270A & 270AA',
+    modernCode: 'Income-tax Act 2025 Sections 439 & 440',
+    topic: '50% / 200% Tax Penalty & 30-Day Immunity',
+    keyChange: 'Sec 439 sets 50% under-reporting and 200% misreporting penalty; Sec 440 grants 100% immunity if paid within 30 days.'
+  }
 ];
 
 export const HINGLISH_SYNONYM_MAP: Record<string, string[]> = {
   'kabza': ['trespass', 'dispossession', 'illegal occupation', '329', 'specific relief', 'section 6', 'property'],
   'zameen': ['property', 'land', 'plot', 'trespass', '329', 'specific relief'],
-  'hafta': ['bribe', 'extortion', 'police harassment', 'illegal gratification'],
-  'thana': ['police station', 'fir', '173', 'arrest', '35'],
-  'chalan': ['challan', 'traffic fine', 'motor vehicle', '130', '206', 'keys'],
-  'mama': ['traffic police', 'officer', 'challan', 'keys', '130'],
-  'jamaanat': ['bail', 'anticipatory bail', '478', '479', '482', 'bailable'],
+  'hafta': ['bribe', 'extortion', 'police harassment', 'keys', '130'],
+  'thana': ['police station', 'fir', '173', 'arrest', '35', 'efir'],
+  'chalan': ['challan', 'traffic', 'motor vehicle', '130', '206', 'keys', 'snatch'],
+  'mama': ['traffic police', 'officer', 'keys', '130', '206'],
+  'bina warrant': ['warrantless', 'enter home', 'dwelling', '44', '185', '35'],
+  'jamaanat': ['bail', 'anticipatory bail', '478', '479', '482'],
   'vakil': ['lawyer', 'free legal aid', 'nalsa', '15100', 'section 12'],
   '420': ['318', 'cheating', 'fraud', 'scam'],
-  '41a': ['section 35', 'notice of appearance', 'arrest shield'],
-  '65b': ['section 63', 'bsa', 'electronic evidence', 'whatsapp', 'cctv', 'hash value'],
+  '41a': ['section 35', 'notice of appearance', 'arrest'],
+  '65b': ['section 63', 'bsa', 'electronic evidence', 'whatsapp', 'cctv'],
   '154': ['section 173', 'zero fir', 'efir'],
-  '270a': ['section 439', 'section 440', 'tax penalty', 'under reporting', 'misreporting'],
-  'ran away': ['fled', 'hit and run', '106', '187', 'escapes without reporting'],
-  'drove off': ['fled', 'hit and run', '106', '187'],
+  '270a': ['section 439', 'section 440', 'tax penalty', 'under reporting'],
+  'ran away': ['fled', 'hit and run', '106', '187'],
   'broke leg': ['grievous hurt', 'fracture', '125', '281'],
-  'fracture': ['grievous hurt', '125', '281'],
-  'money back': ['refund', 'reimbursement', 'consumer', 'compensation', '1930'],
-  'snatch key': ['bike keys', 'traffic police', '130', '206', 'wrongful restraint', '126'],
-  'took key': ['bike keys', 'traffic police', '130', '206', 'wrongful restraint'],
-  'amazon': ['ecommerce', 'consumer protection', 'cancelled order', 'refund', 'unfair trade'],
-  'flipkart': ['ecommerce', 'consumer protection', 'cancelled order', 'refund'],
-  'upi scam': ['cyber fraud', '1930', '66d', 'rbi zero liability', 'stolen money'],
-  'bank fraud': ['cyber fraud', '1930', '66d', 'rbi zero liability', 'unauthorised transaction'],
-  'builder': ['rera', 'section 18', 'delayed flat', 'possession delay', 'mclr'],
-  'pg': ['paying guest', 'hostel', 'licensee', 'contract act', 'security deposit'],
-  'gift deed': ['section 23', 'senior citizen', 'parents', 'maintenance tribunal', 'cancel gift'],
-  'recovery agent': ['loan harassment', 'rbi guidelines', 'civil dispute', '351']
+  'snatch': ['keys', 'bike', 'traffic', '130', '206', '126'],
+  'amazon': ['ecommerce', 'consumer', 'cancelled', 'refund', '1915'],
+  'flipkart': ['ecommerce', 'consumer', 'cancelled', 'refund', '1915'],
+  'upi': ['cyber', '1930', '66d', 'bank', 'stolen', 'rbi'],
+  'builder': ['rera', 'section 18', 'delayed', 'possession', 'mclr'],
+  'pg': ['paying guest', 'hostel', 'licensee', 'contract act', 'deposit'],
+  'gift deed': ['section 23', 'senior citizen', 'parents', 'maintenance tribunal']
 };
 
 export const INITIAL_LAW_CORPUS: LawSection[] = [
   {
-    id: 'bns-281-106',
-    actName: 'Bharatiya Nyaya Sanhita (BNS), 2023 & Motor Vehicles Act, 1988',
-    sectionNumber: 'BNS Sec 281, 125 & 106(1)/(2) + MV Act Sec 187',
-    legacyReference: 'Formerly IPC Sec 279, 337, 338 & 304A',
-    title: 'Road Accident, Rash Driving, Grievous Hurt & Hit-and-Run',
-    domain: 'Road Accident & Traffic',
-    isCriminal: true,
-    cognizable: 'Cognizable',
-    bailable: 'Bailable',
-    compoundable: 'BNS 125 (Hurt/Grievous Hurt) is Compoundable with victim permission under Sec 359 BNSS; BNS 106(2) Hit-and-Run is Non-Bailable & Non-Compoundable.',
-    maxPunishment: 'Up to 6 Months (Sec 281 Rash Driving) | Up to 2 Years (Sec 125 Grievous Hurt) | Up to 5–10 Years (Sec 106 Death by Negligence / Hit & Run)',
-    maxFineNumeric: 10000,
-    limitationDays: 30,
-    limitationLabel: '30 Days for Police Detailed Accident Report (DAR) to MACT Court for fast-track victim insurance payout',
-    verbatimSummary: 'Whoever drives any vehicle on a public way in a manner so rash or negligent as to endanger human life (Sec 281 BNS) or causes hurt/grievous hurt (Sec 125 BNS) faces imprisonment and fine. Under Sec 106(2) BNS & Sec 187 MV Act, fleeing an accident scene without reporting to a police officer or Magistrate immediately after the incident triggers severe enhanced punishment.',
-    accusedExemptionPlaybook: [
-      'Complete Exemption (BNS Section 18 — Pure Accident): If you were driving within the speed limit, sober, with a valid license, and a pedestrian/biker suddenly jumped the divider without fault on your part, the incident lacks rashness/negligence (Ravi Kapoor v. State SC rule).',
-      'Avoid Non-Bailable Hit-and-Run (BNS Sec 106(2)): Stopping to call 112/108 or reporting to the nearest police station immediately (even if a mob gathers and you drive straight to the thana) prevents enhanced hit-and-run charges.',
-      'Legal Out-of-Court Settlement (BNSS Section 359): Injury cases under BNS Sec 125(a)/(b) can be legally compounded (settled) with the injured victim with court permission, resulting in a complete acquittal.',
-      'First-Time Offender Zero-Jail Probation: Under Section 4 of the Probation of Offenders Act, 1958 & BNSS Sec 401, first-time offenders in rash driving/injury cases can be released on a Good Behavior Bond without going to jail.'
-    ],
-    victimActionPlaybook: [
-      'Free Mandatory Hospital Treatment (BNSS Section 397): Every private and public hospital MUST provide immediate free first-aid and stabilization to road accident victims. Refusal by hospital management is a crime under BNS Sec 200 (up to 1 year jail).',
-      '30-Day Fast-Track Insurance Payout (Supreme Court DAR Rule): The police Investigating Officer must file a Detailed Accident Report (DAR) with the Motor Accident Claims Tribunal (MACT) within 30 days to trigger no-fault interim compensation under MV Act Sec 164 (Rs 5 Lakh for death / Rs 2.5 Lakh for grievous hurt).',
-      'Government Hit-and-Run Solatium Fund (MV Act Section 161): Even if the offending vehicle fled and is never found, the victim gets a fixed statutory payout of Rs 2,00,000 (death) or Rs 50,000 (grievous injury).'
-    ],
-    requiredDocuments: [
-      'FIR Copy or Zero FIR receipt (under BNSS Section 173)',
-      'MLC (Medico-Legal Case) wound certificate & hospital discharge summary',
-      'Dashcam / CCTV video + BSA Section 63(4) Part A & Part B Certificate',
-      'Driving License, Vehicle RC, and Valid Insurance Policy copy'
-    ],
-    officialHelpline: { name: 'Emergency Police / Ambulance & NALSA Legal Aid', phone: '112 / 108 / 15100', portal: 'https://parivahan.gov.in' },
-    keywords: ['accident', 'road', 'car', 'bike', 'hit', 'speeding', 'rash', 'negligent', 'fled', 'ran away', 'fracture', 'hurt', 'hospital', '281', '106', '279', '304a', 'mact', 'dar'],
-    decisionTree: [
-      {
-        id: 'conduct',
-        question: 'Did the driver stop to help/report to police, or flee the scene without reporting?',
-        options: [
-          { label: 'Stopped & helped / reported at nearest Police Station', scoreDelta: -25, explanation: 'Bailable under BNS 281/125(b); avoids non-bailable Hit-and-Run Sec 106(2).', exemptionNote: 'Qualifies for Police Station Bail under BNSS Sec 478.' },
-          { label: 'Fled the scene without reporting to Police/Magistrate', scoreDelta: 30, explanation: 'Triggers severe Hit-and-Run exposure under BNS Sec 106(2) & MV Act Sec 187.' }
-        ]
-      },
-      {
-        id: 'evidence',
-        question: 'Is there verifiable proof of rashness (CCTV, Dashcam with BSA Sec 63 certificate, drunk driving >30mg/100ml)?',
-        options: [
-          { label: 'Yes — CCTV/Dashcam or Alcohol breathalyzer proof exists', scoreDelta: 25, explanation: 'Strong prosecution evidence of rash & negligent act.' },
-          { label: 'No — Pure mechanical failure or sudden pedestrian crossing', scoreDelta: -30, explanation: 'Protected by BNS Section 18 (Accident in doing a lawful act).', exemptionNote: 'High chance of discharge/acquittal due to absence of negligence.' }
-        ]
-      },
-      {
-        id: 'settlement',
-        question: 'Is the injured victim willing to settle/compound the matter under BNSS Section 359?',
-        options: [
-          { label: 'Yes — Mutual settlement / insurance compensation accepted', scoreDelta: -35, explanation: 'Offense under BNS Sec 125 is compoundable; case closes as acquittal.' },
-          { label: 'No — Victim is pursuing contested criminal trial', scoreDelta: 15, explanation: 'Case proceeds to trial; apply for Probation of Offenders Act if first-time offender.' }
-        ]
-      }
-    ]
-  },
-  {
     id: 'mv-130-keys-police',
-    actName: 'Motor Vehicles Act, 1988 & Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023',
-    sectionNumber: 'MV Act Sec 130 & 206 + BNS Sec 126 + BNSS Sec 35 & 44',
+    chipLabel: 'Snatching bike keys',
+    chipIcon: 'key',
+    sampleQuery: 'Can traffic police snatch my bike keys or enter my home without a warrant?',
+    activeJurisdictionLabel: 'Motor Vehicles Act (1988), BNSS & BNS (2023 Enforcement)',
+    actName: 'Motor Vehicles Act, 1988 & BNSS / BNS 2023',
+    sectionNumber: 'MV Act Sec 130 & 206 + BNSS Sec 35 & 44 + BNS Sec 126',
     legacyReference: 'Formerly CrPC Sec 41A, 46 & 100 + IPC Sec 341',
-    title: 'Citizen Shield: Can Police Snatch Bike Keys, Enter Home Without Warrant, or Arrest Without Notice?',
+    title: 'Police Cannot Arbitrarily Seize Keys or Enter Dwelling',
+    shieldBadgeLabel: 'Strict Statutory Shield',
     domain: 'Police, Arrest & Bail Rights',
     isCriminal: false,
     cognizable: 'Civil / N/A',
     bailable: 'Bailable',
-    compoundable: 'Unlawful restraint or police excess can be reported to SP, Magistrate (BNSS 175), or State Human Rights Commission (SHRC).',
-    maxPunishment: 'Police cannot arrest without BNSS Sec 35 Notice for <7 yr offenses; Women cannot be arrested at night (BNSS Sec 43(5)).',
-    maxFineNumeric: 0,
+    compoundable: 'Departmental vigilance complaint & Magistrate application under BNSS Sec 175(3)',
+    maxPunishment: 'Mandatory BNSS Sec 35 Notice for <7 yr offenses; 1 Month Jail / Fine on Wrongful Restraint (BNS Sec 126)',
+    maxFineNumeric: 5000,
     limitationDays: 3,
-    limitationLabel: '3 Days to physically sign an online e-FIR (BNSS Sec 173) | 24 Hours max police detention (BNSS Sec 58)',
-    verbatimSummary: '1) Bike Keys: Under MV Act Sec 130 & 206, traffic police can only demand to view DL/RC (DigiLocker & mParivahan are 100% legally valid under IT Act) and issue an e-challan. Snatching vehicle keys, deflating tires, or unplugging ignition without seizure memo is illegal wrongful restraint (BNS Sec 126). 2) Home Entry: Under BNSS Sec 44 & 185, police cannot enter a home without a Search Warrant except in hot pursuit of a cognizable crime with recorded written reasons and 2 independent local witnesses. 3) Senior Citizen Arrest Shield (BNSS Sec 35(7)): No person aged 60+ or infirm can be arrested for an offense punishable under 3 years without prior DSP permission.',
-    accusedExemptionPlaybook: [
-      'Mandatory Notice Instead of Arrest (BNSS Section 35(3)): For any offense carrying up to 7 years imprisonment, police CANNOT immediately arrest you—they must serve a Notice of Appearance (formerly CrPC 41A). As long as you appear and cooperate, arrest is barred.',
-      'Senior Citizen & Infirm Shield (BNSS Section 35(7)): If you are 60+ years old or medically infirm and the alleged offense carries less than 3 years jail, police are legally barred from arresting you without written permission from a DSP-rank officer.',
-      '7-Day Indigent Free Bail (BNSS Section 478) & 1/3rd Undertrial Bail (BNSS Section 479): In bailable cases, if you cannot afford sureties within 7 days, you must be released on a personal bond. First-time offenders in custody get bail at 1/3rd of maximum sentence (unless facing multiple FIRs).'
-    ],
-    victimActionPlaybook: [
-      'If Traffic Police Snatch Your Keys: Politely record video (permitted in public duty space), show documents on DigiLocker/mParivahan (valid under Rule 139 Central Motor Vehicles Rules), and ask for a written seizure receipt under MV Act Sec 206.',
-      'If Police Refuse Your FIR or Hit You: File a Zero FIR at any police station (BNSS Sec 173). WARNING: If you file an online e-FIR, you MUST physically sign it within 3 days or it lapses! For police assault, demand a Government Doctor Medical Examination under BNSS Sec 53 and complain to the Human Rights Commission (NHRC/SHRC).',
-      'Women & Senior Citizen Home Statement Right (BNSS Section 179 & 43(5)): Police cannot summon a woman, child under 15, man over 60, or disabled person to the police station merely as a witness—officers must record their statement at their residence. No woman can be arrested after sunset and before sunrise.'
-    ],
-    requiredDocuments: [
-      'DigiLocker or mParivahan digital Driving License, RC, Insurance & PUC',
-      'Dashcam/Phone video of interaction + BSA Sec 63(4) Certificate',
-      'Copy of BNSS Section 35 Notice of Appearance or Arrest Memo (BNSS Sec 36)'
-    ],
-    officialHelpline: { name: 'National Human Rights Commission (NHRC) & Legal Aid', phone: '14433 / 15100', portal: 'https://nhrc.nic.in' },
-    keywords: ['police', 'keys', 'snatch', 'bike', 'traffic', 'home', 'enter', 'warrant', 'arrest', 'hit', 'beat', 'thana', 'fir', 'zero fir', 'efir', 'night arrest', 'woman', 'senior citizen', '35', '41a', '130', 'digilocker'],
-    decisionTree: [
+    limitationLabel: '3 Days to physically sign an online e-FIR (BNSS Sec 173) | 24 Hours max detention (BNSS Sec 58)',
+    primaryStatutoryRule:
+      'Traffic police hold zero legal mandate under the Motor Vehicles Act to physically snatch keys from the ignition, deflate tires, or impede movement without issuing an immediate seizure receipt. Warrantless entry into a residence is strictly restricted to hot pursuit of heinous cognizable offenses with written justification.',
+    subHighlights: [
       {
-        id: 'encounter_type',
-        question: 'What kind of police or authority action are you facing right now?',
-        options: [
-          { label: 'Traffic cop snatched bike/car keys or refused DigiLocker', scoreDelta: 30, explanation: 'Violation of MV Act Sec 130 & MoRTH IT Act circular; snatching keys is illegal.' },
-          { label: 'Police threatening arrest without warrant or entering home', scoreDelta: 25, explanation: 'BNSS Sec 35 mandates Notice of Appearance for <7 yr cases; BNSS Sec 44/185 restricts warrantless entry.' },
-          { label: 'Filed an online e-FIR or Police refused to register FIR', scoreDelta: 20, explanation: 'BNSS Sec 173 mandates Zero FIR registration; remember the mandatory 3-day signature window for e-FIRs.' }
-        ]
+        iconType: 'key',
+        title: 'Vehicle Key Snatching',
+        description:
+          'Classified as Wrongful Restraint (BNS Sec 126). Officers can only demand digital/physical verification of RC & DL via DigiLocker (IT Act Rule 9A).'
       },
       {
-        id: 'special_status',
-        question: 'Does the citizen belong to a protected category (Woman, Senior Citizen 60+, Child <15, Disabled)?',
-        options: [
-          { label: 'Yes — Woman or Senior Citizen (60+)', scoreDelta: 20, explanation: 'Triggers BNSS Sec 43(5) No Night Arrest, Sec 35(7) DSP Arrest Shield, Sec 179 Home Statement, and Free Lawyer under Sec 12 LSAA.' },
-          { label: 'General Citizen (Adult Male <60)', scoreDelta: 10, explanation: 'Protected by BNSS Sec 35 Notice of Appearance, Sec 36 Arrest Memo, and Sec 58 24-Hour Magistrate rule.' }
-        ]
+        iconType: 'home',
+        title: 'Dwelling Search Safeguard',
+        description:
+          'Under BNSS Sec 44 & 185, entry requires a Magistrate Search Warrant, or recorded written reasons with two independent local witnesses.'
+      }
+    ],
+    specialProtectionBanner:
+      'Special Protection: Women cannot be arrested after sunset & before sunrise (BNSS Sec 43(5)). Seniors (60+) require DSP permission for <3 yr offenses (BNSS Sec 35(7)).',
+    remedyFooterText:
+      'Remedy: Report harassment directly to Traffic SP / Vigilance or file complaint under BNSS Sec 175(3).',
+    accusedExemptionPlaybook: [
+      'Mandatory Notice of Appearance (BNSS Section 35(3)): For any offense punishable up to 7 years, police CANNOT arrest you immediately—they must serve a Notice of Appearance (formerly CrPC 41A). Compliance bars arrest.',
+      'Senior Citizen & Infirm Arrest Shield (BNSS Section 35(7)): If you are 60+ years old or infirm and the alleged offense carries less than 3 years jail, arrest is prohibited without prior written DSP permission.',
+      '7-Day Indigent Free Bond (BNSS Section 478) & 1/3rd Undertrial Bail (BNSS Section 479): Indigent accused get personal bond release after 7 days; first-time offenders get bail at 1/3rd of maximum sentence (unless facing multiple FIRs).'
+    ],
+    victimActionPlaybook: [
+      'Show DigiLocker / mParivahan (MV Act Section 130): Electronic DL and RC on DigiLocker or mParivahan are 100% legally equivalent to physical cards. Demand a Form 54 seizure acknowledgment if documents are impounded (Sec 206).',
+      'If Police Hit You or Refuse FIR: Demand a Government Doctor Medical Examination under BNSS Sec 53, file a Zero FIR at any police station (BNSS Sec 173), and complain to NHRC/SHRC (14433).',
+      'Women & Senior Citizen Home Statement Right (BNSS Section 179): Police cannot force a woman, child under 15, senior citizen (60+), or disabled person to visit the police station as a witness—statements must be recorded at their home.'
+    ],
+    requiredDocuments: [
+      'DigiLocker / mParivahan digital Driving License, RC, Insurance & PUC',
+      'Phone / Dashcam video + BSA Section 63(4) Part A & Part B Certificate',
+      'Copy of BNSS Section 35 Notice or Form 54 Seizure Memorandum'
+    ],
+    officialHelpline: { name: 'NHRC & NALSA Free Legal Aid', phone: '14433 | 15100', portal: 'https://nhrc.nic.in' },
+    keywords: ['police', 'keys', 'snatch', 'bike', 'traffic', 'home', 'enter', 'warrant', 'dwel', 'arrest', 'digilocker', '130', '206', '35', '44', '126', '43(5)', 'bina warrant', 'mama', 'chalan'],
+    ingredients: [
+      { id: 'ing-1', label: 'Traffic officer took key / refused DigiLocker', weightDelta: 30, defaultChecked: true },
+      { id: 'ing-2', label: 'Warrantless home entry threatened', weightDelta: 25, defaultChecked: true },
+      { id: 'ing-3', label: 'Subject is Woman / Senior Citizen (60+)', weightDelta: 20, defaultChecked: false }
+    ],
+    provisions: [
+      {
+        actHeader: 'MOTOR VEHICLES ACT, 1988',
+        badge: 'Binding',
+        sectionTitle: 'Section 130 & 206 — Seizure Protocol',
+        bodyText:
+          'Police in uniform may demand production of driving licence and registration certificate. Officers cannot seize any document without furnishing an official acknowledgement and seizure memorandum (Form 54).'
+      },
+      {
+        actHeader: 'BNSS 2023 (REPLACES CRPC 41A)',
+        badge: 'Shield',
+        sectionTitle: 'Section 35 & 44 — Arrest Restrictions',
+        bodyText:
+          'Mandatory Notice of Appearance prior to arrest for offenses carrying under 7 years imprisonment. No arrest can be executed arbitrarily without recorded reasons and DSP-level prior permission for seniors (BNSS 35(7)).'
+      },
+      {
+        actHeader: 'BHARATIYA NYAYA SANHITA (BNS)',
+        badge: 'Remedy',
+        sectionTitle: 'Section 126 — Wrongful Restraint',
+        bodyText:
+          'Whoever voluntarily obstructs any person to prevent proceeding in any direction they have a right to proceed constitutes wrongful restraint, punishable with simple imprisonment up to one month or fine.'
+      },
+      {
+        actHeader: 'CITIZEN VULNERABILITY SHIELD',
+        badge: 'Protective',
+        sectionTitle: 'BNSS Sec 43(5) — Women Arrest Shield',
+        bodyText:
+          'Save in exceptional circumstances, no woman shall be arrested after sunset and before sunrise, and even then, only by a woman police officer after prior permission from the Judicial Magistrate First Class.'
       }
     ]
   },
   {
-    id: 'property-kabza-sra-6',
-    actName: 'Bharatiya Nyaya Sanhita (BNS), 2023 & Specific Relief Act, 1963',
-    sectionNumber: 'BNS Sec 329 & 331 + Specific Relief Act Sec 6 + CPC Order 39 + Senior Citizens Act Sec 23',
-    legacyReference: 'Formerly IPC Sec 441, 447, 448 & 452',
-    title: 'Illegal Property Occupation (Land/House Kabza), Tenant Overstay, PG Rules & Senior Citizen Gift Deed',
-    domain: 'Property, Rent & RERA',
+    id: 'bnss-173-efir-refusal',
+    chipLabel: 'Delayed e-FIR Refusal',
+    chipIcon: 'file',
+    sampleQuery: 'Police station refused to register my FIR or I filed an online e-FIR — what is the 3-day rule?',
+    activeJurisdictionLabel: 'Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023 — Chapter XIII',
+    actName: 'Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023',
+    sectionNumber: 'BNSS Sec 173, 175(3) & 187',
+    legacyReference: 'Formerly CrPC Section 154, 156(3) & 167',
+    title: 'Mandatory Zero FIR Registration & 3-Day e-FIR Signature Clock',
+    shieldBadgeLabel: 'Mandatory Police Duty',
+    domain: 'Police, Arrest & Bail Rights',
     isCriminal: true,
     cognizable: 'Cognizable',
     bailable: 'Bailable',
-    compoundable: 'Compoundable by the person in possession of the property trespassed upon (BNSS Section 359).',
-    maxPunishment: 'Up to 3 Months to 1 Year Imprisonment + Rs 5,000 Fine (BNS Sec 329) | Summary Eviction Order within 6 Months (SRA Sec 6) | 2x to 4x Monthly Rent Penalty for Overstaying Tenant (MTA Sec 23)',
-    maxFineNumeric: 5000,
-    limitationDays: 180,
-    limitationLabel: '6 Months (180 Days) strict deadline to file a fast-track recovery suit under Section 6 of Specific Relief Act!',
-    verbatimSummary: 'Whoever enters into or upon property in the possession of another with intent to commit an offense or intimidate/insult/annoy, or unlawfully remains there (BNS Sec 329) commits Criminal Trespass. Under Section 6 of the Specific Relief Act, 1963, any person dispossessed without consent can recover possession via a summary suit filed within 6 months—even without proving full title. Under Section 23 of the Senior Citizens Act, 2007, parents aged 60+ who gifted property to children who subsequently neglect them can have the Gift Deed declared void by the Maintenance Tribunal.',
-    accusedExemptionPlaybook: [
-      'Bona Fide Claim of Right / Lawful Tenant Shield: If you entered the property under a valid lease or registered agreement, you cannot be convicted of criminal trespass under BNS Sec 329 merely because the lease expired—that is a Civil eviction matter.',
-      'PG / Hostel Student vs. Flat Tenant Distinction: Paying Guest (PG) residents are Licensees under the Indian Contract Act, 1872, whereas flat renters under the Model Tenancy Act have a 2-month residential deposit cap and 24-hour landlord entry notice protection.',
-      'Adverse Possession Defense (Limitation Act Article 65): Continuous, open, peaceful possession hostile to the true owner for 12+ uninterrupted years extinguishes private recovery suits.'
-    ],
-    victimActionPlaybook: [
-      'Critical 6-Month Fast-Track Eviction Window (Specific Relief Act Section 6): File a summary possession suit within 6 months (180 days) of lock-breaking/dispossession. You only need to prove prior settled possession (electricity/BESCOM bill, property tax receipt).',
-      'Immediate Court Stay Order (CPC Order 39 Rules 1 & 2): File an application alongside your suit to stop the trespasser from selling, constructing, or creating third-party rights on your land.',
-      'Overstaying Tenant 2x to 4x Rent Penalty (Model Tenancy Act Sec 23): If a tenant refuses to vacate after lease expiry/notice, they are liable to pay 2x monthly rent for the first 2 months and 4x monthly rent thereafter.',
-      'Elderly Parents Gift Deed Cancellation (Senior Citizens Act Section 23): If you are 60+ and gifted your house to children who now mistreat or evict you, file before the SDO Maintenance Tribunal to cancel the Gift Deed without paying civil court fees.'
-    ],
-    requiredDocuments: [
-      'Registered Sale Deed / Gift Deed / Khata / Patta or Rental Agreement',
-      'Latest Electricity Bill (BESCOM/State Discom), Water Bill & Property Tax Receipt showing possession',
-      'Photographs/Video of broken lock or illegal occupation + Police FIR under BNS Sec 329'
-    ],
-    officialHelpline: { name: 'District Legal Services Authority & Senior Citizen Helpline', phone: '15100 / 14567', portal: 'https://ecourts.gov.in' },
-    keywords: ['property', 'kabza', 'land', 'plot', 'house', 'trespass', 'lock', 'occupied', 'tenant', 'rent', 'evict', 'pg', 'hostel', 'deposit', 'gift deed', 'parents', '329', '447', '448', 'specific relief', 'section 6'],
-    decisionTree: [
+    compoundable: 'Refusal to record cognizable FIR is punishable for public servant under BNS Sec 199',
+    maxPunishment: 'Up to 2 Years Jail for Officer Refusing Mandatory FIR (BNS Sec 199) | 60/90-Day Default Bail (BNSS Sec 187)',
+    maxFineNumeric: 10000,
+    limitationDays: 3,
+    limitationLabel: 'CRITICAL: 3 Days to physically sign an online e-FIR (BNSS Sec 173(1)(ii)) or it lapses automatically!',
+    primaryStatutoryRule:
+      'Under Section 173(1) BNSS, every police station is legally bound to register a Zero FIR for any cognizable offense regardless of where the crime occurred. However, if you submit an electronic FIR (e-FIR) online, it is only taken on record if you physically sign it within 3 days.',
+    subHighlights: [
       {
-        id: 'property_situation',
-        question: 'What type of property or housing dispute is this?',
-        options: [
-          { label: 'Outsider/Neighbor broke lock or grabbed plot/house (Kabza)', scoreDelta: 30, explanation: 'Criminal Trespass (BNS Sec 329) + Civil Summary Recovery (Specific Relief Act Sec 6).' },
-          { label: 'Tenant refusing to vacate flat OR Landlord withholding PG/Flat deposit', scoreDelta: 20, explanation: 'Governed by Model Tenancy Act (2x/4x rent overstay penalty; 2-month deposit cap) or Contract Act for PGs.' },
-          { label: 'Senior Citizen (60+) mistreated after gifting house to children', scoreDelta: 35, explanation: 'Fast-track Gift Deed cancellation under Section 23 of Senior Citizens Act, 2007.' }
-        ]
+        iconType: 'clock',
+        title: '3-Day e-FIR Signature Trap',
+        description:
+          'Under BNSS Sec 173(1)(ii), electronic information lapses unless physically signed by the informant within 3 days of transmission.'
       },
       {
-        id: 'timeline_check',
-        question: 'How long ago did the dispossession or lock-breaking happen?',
-        options: [
-          { label: 'Within the last 6 Months (< 180 Days)', scoreDelta: 25, explanation: 'Eligible for fast-track Section 6 Specific Relief Act recovery without long title trial!' },
-          { label: 'More than 6 Months ago (6 Months to 12 Years)', scoreDelta: -10, explanation: 'Section 6 summary window expired; must file regular Title Possession Suit under Section 5 SRA.' }
-        ]
+        iconType: 'shield',
+        title: 'Zero FIR Anywhere in India',
+        description:
+          'Police cannot refuse your complaint citing "wrong thana area." They must register a Zero FIR immediately and transfer it.'
       }
-    ]
-  },
-  {
-    id: 'rera-18-builder-delay',
-    actName: 'Real Estate (Regulation and Development) Act, 2016 (RERA)',
-    sectionNumber: 'RERA Section 18(1), Section 12, Section 71 & Section 89',
-    legacyReference: 'Overrides unfair Builder-Buyer Agreement (BBA) Rs 5/sq.ft clauses (Newtech Promoters SC Rule)',
-    title: 'Builder Delayed Flat Possession: RERA Section 18 (SBI MCLR + 2%) 9x Compensation Engine',
-    domain: 'Property, Rent & RERA',
-    isCriminal: false,
-    cognizable: 'Civil / N/A',
-    bailable: 'Civil / N/A',
-    compoundable: 'Executable as arrears of land revenue under RERA Section 40.',
-    maxPunishment: 'Mandatory Full Refund + ~10.85% Simple Interest (SBI MCLR + 2%) OR Monthly Delay Interest until Occupancy Certificate (OC) handover + up to 10% Project Cost Penalty on Builder (Sec 61/63).',
-    maxFineNumeric: 500000,
-    limitationDays: 1825,
-    limitationLabel: 'Continuing Cause of Action until OC is granted (5-Year Reference Window)',
-    verbatimSummary: 'Under Section 18(1) of RERA, if a builder fails to give possession with a valid Occupancy Certificate (OC) by the agreement date, the homebuyer has an unqualified statutory right to either: (Route A) Withdraw and take 100% refund with simple interest at SBI Highest MCLR + 2% (~10.85% p.a.) from each payment date, OR (Route B) Stay in the project and get monthly delay interest at SBI Highest MCLR + 2% for every month of delay. Unfair builder agreement clauses offering Rs 5/sq.ft are legally overridden.',
+    ],
+    specialProtectionBanner:
+      'Special Protection: For offenses carrying 7+ years jail, BNSS Sec 176 mandates crime-scene visit by a forensic expert and mandatory videography.',
+    remedyFooterText:
+      'Remedy: Send complaint via Registered Post to Superintendent of Police (BNSS Sec 173(4)) or apply to Magistrate under BNSS Sec 175(3).',
     accusedExemptionPlaybook: [
-      'Force Majeure Extension (RERA Section 6): Builders are only exempt from delay interest for periods explicitly extended by the State RERA Authority due to war, flood, drought, or statutory court stay orders—not routine labor or cash shortages.'
+      '14-Day Preliminary Inquiry Gate (BNSS Section 173(3)): For offenses punishable between 3 and 7 years, the officer (with DSP permission) can conduct a 14-day preliminary inquiry before registering an FIR to verify if a prima facie case exists.',
+      '60-Day vs. 90-Day Default Bail (BNSS Section 187): Default bail triggers at 60 days for all offenses unless the minimum prescribed sentence is at least 10 years, life, or death (90 days).',
+      '60-Day Discharge Window: Applications for discharge may be moved within 60 days from committal/framing stage.'
     ],
     victimActionPlaybook: [
-      'Reject the Rs 5/sq.ft Builder Trap: On a Rs 75 Lakh flat delayed by 24 months, a builder clause pays only Rs 1.80 Lakh, whereas RERA Section 18 (at 8.85% MCLR + 2% = 10.85%) pays Rs 16,27,500—9x higher recovery!',
-      'Correct Forum Split (Regulatory Authority vs. Adjudicating Officer): File before the State RERA Regulatory Authority for Refund + Delay Interest (60-day disposal window), and file Form N before the Adjudicating Officer (Sec 71) for extra mental harassment and lost rent compensation.'
+      'Sign Your Online e-FIR Within 72 Hours: Visit the police station within 3 days to sign the e-FIR register and collect your free copy under BNSS Sec 173(2).',
+      'Escalate Refusal to SP & Magistrate (BNSS Sec 173(4) & 175(3)): If the SHO refuses your FIR, mail the written complaint via Speed Post to the SP/DCP, then file an application before the Judicial Magistrate under BNSS Sec 175(3).'
     ],
     requiredDocuments: [
-      'Builder-Buyer Agreement (BBA) / Allotment Letter showing promised possession date',
-      'All payment receipts, bank disbursement statements & demand letters',
-      'Communication showing absence of Occupancy Certificate (OC)'
+      'Two printed copies of written complaint (get police receiving stamp on copy #2)',
+      'Speed Post receipt & tracking slip addressed to Superintendent of Police (SP)',
+      'e-FIR acknowledgment number (sign physically within 3 days)'
     ],
-    officialHelpline: { name: 'State RERA Authority & National Consumer Helpline', phone: '1915 / 15100', portal: 'https://rera.gov.in' },
-    keywords: ['rera', 'builder', 'flat', 'apartment', 'delayed', 'possession', 'occupancy certificate', 'oc', 'mclr', 'interest', 'homebuyer', 'section 18', 'real estate'],
-    decisionTree: [
+    officialHelpline: { name: 'Police Emergency & Legal Aid', phone: '112 | 15100', portal: 'https://digitalpolice.gov.in' },
+    keywords: ['efir', 'zero fir', 'fir', 'refused', 'police station', 'thana', '173', '154', '3 days', 'sign', 'magistrate', '175', '187', 'default bail'],
+    ingredients: [
+      { id: 'efir-1', label: 'Offense is Cognizable (Police refused Zero FIR)', weightDelta: 30, defaultChecked: true },
+      { id: 'efir-2', label: 'e-FIR filed online within last 3 days', weightDelta: 25, defaultChecked: true },
+      { id: 'efir-3', label: 'Written Speed Post sent to SP under Sec 173(4)', weightDelta: 20, defaultChecked: false }
+    ],
+    provisions: [
       {
-        id: 'buyer_choice',
-        question: 'Do you want to exit the stalled project for a 100% Refund, or keep the flat and claim Monthly Delay Interest?',
-        options: [
-          { label: 'Route A: Exit project — Claim 100% Principal + ~10.85% Interest', scoreDelta: 30, explanation: 'Unconditional right under RERA Sec 18(1)(a) calculated from the date of each installment paid.' },
-          { label: 'Route B: Keep the flat — Claim ~10.85% Monthly Delay Interest until OC', scoreDelta: 25, explanation: 'Proviso to RERA Sec 18(1) mandates monthly interest from due date until actual handover with OC.' }
-        ]
+        actHeader: 'BNSS 2023 (REPLACES CRPC 154)',
+        badge: 'Binding',
+        sectionTitle: 'Section 173(1) — Zero FIR & 3-Day e-FIR Rule',
+        bodyText:
+          'Information relating to any cognizable offense may be given orally or by electronic communication irrespective of area, and shall be taken on record upon being signed within three days by the person giving it.'
+      },
+      {
+        actHeader: 'BNSS 2023 REMEDY',
+        badge: 'Remedy',
+        sectionTitle: 'Section 173(4) & 175(3) — Magistrate Direction',
+        bodyText:
+          'Any person aggrieved by a refusal on the part of an officer in charge of a police station to record an FIR may send the substance of information in writing and by post to the Superintendent of Police or apply to the Magistrate.'
+      },
+      {
+        actHeader: 'BNSS 2023 CUSTODY & BAIL',
+        badge: 'Shield',
+        sectionTitle: 'Section 187 — 60/90-Day Default Bail',
+        bodyText:
+          'Statutory bail right accrues at 60 days for offenses where minimum punishment is below 10 years, and at 90 days only where the offense carries death, life imprisonment, or a minimum floor of 10+ years.'
       }
     ]
   },
   {
-    id: 'tax-ita-2025-439-cgst',
-    actName: 'Income-tax Act, 2025 (Amended by FA 2026) & CGST Act, 2017',
-    sectionNumber: 'ITA 2025 Sec 439 & 440 (Formerly ITA 1961 Sec 270A, 270AA & 276C) + CGST Sec 122 & 132',
-    legacyReference: 'Formerly Income Tax Act 1961 Sections 270A, 270AA & 276C',
-    title: 'Income Tax Under-Reporting (50%), Misreporting (200%), Penalty Immunity & GST Fake Invoice Rules',
-    domain: 'Tax & GST Offenses',
+    id: 'bns-281-106-accident',
+    chipLabel: 'Hit & Run Punishment',
+    chipIcon: 'car',
+    sampleQuery: 'A speeding car hit a biker causing a leg fracture and ran away without calling police — what is the punishment and exemption?',
+    activeJurisdictionLabel: 'Bharatiya Nyaya Sanhita (BNS), 2023 & Motor Vehicles Act, 1988',
+    actName: 'Bharatiya Nyaya Sanhita (BNS), 2023 & MV Act',
+    sectionNumber: 'BNS Sec 281, 125 & 106(1)/(2) + MV Act Sec 161, 164 & 187',
+    legacyReference: 'Formerly IPC Sec 279, 337, 338 & 304A',
+    title: 'Rash Driving, Grievous Hurt & Hit-and-Run Statutory Exposure',
+    shieldBadgeLabel: 'Criminal & MACT Remedy',
+    domain: 'Road Accident & Traffic',
     isCriminal: true,
-    cognizable: 'Non-Cognizable',
+    cognizable: 'Cognizable',
     bailable: 'Bailable',
-    compoundable: '100% Immunity from Penalty & Prosecution under Section 440 of ITA 2025 (formerly 270AA) if tax + interest paid within 30 days!',
-    maxPunishment: '50% Tax Penalty (Under-reporting) | 200% Tax Penalty (Misreporting) | 6 Months to 7 Years Rigorous Imprisonment for Willful Tax Evasion (CGST Sec 132 >Rs 5 Cr is Cognizable & Non-Bailable)',
-    maxFineNumeric: 200000,
+    compoundable: 'BNS Sec 125 (Hurt/Grievous Hurt) is Compoundable under BNSS Sec 359; Hit & Run Sec 106(2) is Non-Bailable',
+    maxPunishment: 'Up to 6m (Sec 281) | Up to 2 Yrs (Sec 125 Grievous Hurt) | Up to 5–10 Yrs (Sec 106 Death / Fleeing Without Reporting)',
+    maxFineNumeric: 10000,
     limitationDays: 30,
-    limitationLabel: '30 Days from receipt of Assessment Order to file Form for 100% Penalty & Prosecution Immunity (Sec 440 ITA 2025)',
-    verbatimSummary: 'Under Section 439 of the Income-tax Act, 2025 (formerly Section 270A of the 1961 Act), the Assessing Officer may direct a taxpayer to pay a penalty of 50% of tax payable on under-reported income, or 200% of tax payable where under-reporting is due to misreporting (false entries, suppressed receipts, unrecorded investments). Under CGST Section 122 & 132, fake invoicing or wrongful Input Tax Credit attracts 100% tax penalty, and arrest triggers above statutory thresholds (Non-Bailable above Rs 5 Crore).',
-    accusedExemptionPlaybook: [
-      'The Golden 30-Day 100% Immunity Window (Section 440 ITA 2025 / Formerly Sec 270AA): In cases of under-reporting (not involving fraudulent misreporting), if you pay the base tax and interest within 30 days of receiving the assessment order and do not file an appeal, the Assessing Officer MUST grant 100% immunity from the 50% penalty and criminal prosecution!',
-      'Bona Fide Explanation Exemption (Sec 439(6) ITA 2025): Income is NOT treated as under-reported if the taxpayer offers a bona fide explanation and discloses all material facts to substantiate it.',
-      'Updated Return Voluntary Cure (ITR-U): Filing an Updated Return before assessment proceedings begin allows voluntary payment of additional tax to completely prevent prosecution.'
-    ],
-    victimActionPlaybook: [
-      'No Tax Without Authority of Law (Constitution Article 265): Demand a DIN (Document Identification Number) on every Income Tax or GST notice; any notice issued without a computer-generated DIN is legally invalid and deemed never to have been issued.',
-      'Wrongful GST / PAN Identity Abuse: If someone misused your PAN or GSTIN for fake invoices, immediately lodge a cyber complaint on 1930 and file a grievance on the Income Tax e-Filing portal / GST portal with police acknowledgment.'
-    ],
-    requiredDocuments: [
-      'Assessment / Show-Cause Notice bearing a valid DIN (Document Identification Number)',
-      'Form 26AS, AIS (Annual Information Statement) & TIS reconciliation',
-      'Challan proof of Base Tax + Interest paid within 30 days (for Sec 440 Immunity application)'
-    ],
-    officialHelpline: { name: 'Income Tax Aayakar Sampark Kendra & GST Helpdesk', phone: '1800-180-1961 / 1800-103-4786', portal: 'https://www.incometax.gov.in' },
-    keywords: ['tax', 'income tax', 'gst', 'cgst', 'penalty', 'evasion', 'under reporting', 'misreporting', 'notice', '439', '440', '270a', '270aa', '276c', '122', '132', 'fake invoice', 'itr'],
-    decisionTree: [
+    limitationLabel: '30 Days for Police Detailed Accident Report (DAR) to MACT Court for fast-track insurance payout',
+    primaryStatutoryRule:
+      'Rash or negligent driving on a public way (BNS Sec 281) causing grievous hurt/fracture (BNS Sec 125(b)) is cognizable and bailable when the driver stops to assist. However, fleeing the scene without reporting to a police officer or Magistrate immediately triggers severe non-bailable exposure under BNS Sec 106(2) and MV Act Sec 187.',
+    subHighlights: [
       {
-        id: 'tax_type',
-        question: 'Did the Tax Notice allege simple Under-Reporting (50% penalty) or deliberate Misreporting / Fake Invoices (200% penalty)?',
-        options: [
-          { label: 'Under-Reporting (Omission / Disallowance — 50% Penalty)', scoreDelta: -25, explanation: 'Eligible for 100% Penalty & Prosecution Immunity under Section 440 ITA 2025 if paid within 30 days!', exemptionNote: 'Pay base tax + interest within 30 days to waive 100% of the penalty.' },
-          { label: 'Misreporting / Suppressed Sales / Fake GST ITC (200% / 100% Penalty)', scoreDelta: 30, explanation: 'Section 440 automatic immunity is barred for misreporting; requires appellate defense or compounding.' }
-        ]
+        iconType: 'shield',
+        title: 'Accused Exemption & Settlement',
+        description:
+          'Pure accident without negligence is exempt under BNS Sec 18. Injury under BNS Sec 125 is legally compoundable (settled out of court) with victim consent under BNSS Sec 359.'
       },
       {
-        id: 'notice_days',
-        question: 'Was the Assessment Order received within the last 30 days?',
-        options: [
-          { label: 'Yes — Received less than 30 days ago', scoreDelta: -20, explanation: 'Still inside the mandatory 30-day statutory immunity & appeal window.' },
-          { label: 'No — More than 30 days have passed', scoreDelta: 20, explanation: '30-day immunity window expired; must apply for condonation of delay or compounding.' }
-        ]
+        iconType: 'alert',
+        title: 'Free Hospital & 30-Day MACT Payout',
+        description:
+          'BNSS Sec 397 mandates free hospital first-aid for victims. Police must file a Detailed Accident Report (DAR) to MACT within 30 days for no-fault compensation (MV Act Sec 164).'
+      }
+    ],
+    specialProtectionBanner:
+      'Special Protection: First-time offenders with zero prior convictions qualify for Zero-Jail Good Behavior Probation under Sec 4 of the Probation of Offenders Act, 1958.',
+    remedyFooterText:
+      'Remedy: Report immediately to nearest police station / 112 to avoid Hit-and-Run penalty, or claim Rs 2L/50K Solatium under MV Act Sec 161.',
+    accusedExemptionPlaybook: [
+      'Complete Exemption for Pure Accident (BNS Section 18): If driving lawfully within speed limits and a pedestrian/biker suddenly crosses without negligence on your part, no criminal offense is made out (Ravi Kapoor v. State SC rule).',
+      'Legal Out-of-Court Settlement (BNSS Section 359): Grievous hurt under BNS Sec 125(b) is compoundable with court permission and victim consent—closing the criminal trial as an acquittal.',
+      'First-Time Offender Probation (Probation of Offenders Act Sec 4 & BNSS Sec 401): Release on Good Behavior Bond without any jail sentence.'
+    ],
+    victimActionPlaybook: [
+      'Cashless Free Emergency Treatment (BNSS Section 397): Every private and government hospital must provide immediate free medical treatment. Hospital refusal is punishable up to 1 year jail under BNS Sec 200.',
+      '30-Day Police DAR to MACT Court: Ensure the Investigating Officer submits the Detailed Accident Report (DAR) within 30 days to unlock Rs 5 Lakh (death) / Rs 2.5 Lakh (grievous injury) interim payout under MV Act Sec 164.',
+      'Unidentified Hit-and-Run Government Fund (MV Act Section 161): Claim fixed statutory payout of Rs 2,00,000 (death) or Rs 50,000 (grievous hurt) even if the vehicle is never traced.'
+    ],
+    requiredDocuments: [
+      'FIR Copy & Medico-Legal Case (MLC) Hospital Certificate',
+      'Dashcam / CCTV footage + BSA Section 63(4) Part A & Part B Certificate',
+      'Driving License, Vehicle RC & Insurance Policy for MACT DAR filing'
+    ],
+    officialHelpline: { name: 'Emergency & MACT Legal Aid', phone: '112 | 108 | 15100', portal: 'https://parivahan.gov.in' },
+    keywords: ['accident', 'hit', 'run', 'ran away', 'fled', 'speeding', 'car', 'bike', 'fracture', 'broke leg', 'hurt', 'hospital', '281', '125', '106', '279', '304a', 'mact', 'dar'],
+    ingredients: [
+      { id: 'acc-1', label: 'Driver stopped / reported to Police within Golden Hour', weightDelta: 25, defaultChecked: true },
+      { id: 'acc-2', label: 'Dashcam / CCTV certified under BSA Sec 63(4)', weightDelta: 30, defaultChecked: true },
+      { id: 'acc-3', label: 'Victim willing to compound/settle under BNSS Sec 359', weightDelta: 20, defaultChecked: false }
+    ],
+    provisions: [
+      {
+        actHeader: 'BHARATIYA NYAYA SANHITA (BNS), 2023',
+        badge: 'Binding',
+        sectionTitle: 'Section 281 & 125 — Rash Driving & Grievous Hurt',
+        bodyText:
+          'Rash or negligent driving on a public way carries up to 6 months imprisonment or Rs 1,000 fine (Sec 281). Causing grievous hurt/fracture by an act endangering life carries up to 2 years imprisonment or Rs 5,000 fine (Sec 125(b)).'
+      },
+      {
+        actHeader: 'BNS 2023 & MOTOR VEHICLES ACT',
+        badge: 'Remedy',
+        sectionTitle: 'BNS Sec 106(2) & MV Act Sec 187 — Hit & Run Rule',
+        bodyText:
+          'Escaping an accident scene without reporting to a police officer or Magistrate immediately after the incident attracts enhanced rigorous imprisonment up to 10 years in fatal cases and strict non-bailable liability.'
+      },
+      {
+        actHeader: 'BNSS 2023 & PROBATION ACT',
+        badge: 'Shield',
+        sectionTitle: 'BNSS Sec 359 & BNS Sec 18 — Compounding & Exemption',
+        bodyText:
+          'Nothing is an offense which happens by accident without criminal negligence (BNS Sec 18). Offenses under BNS Sec 125 are legally compoundable by the injured victim with court permission.'
+      },
+      {
+        actHeader: 'CITIZEN MEDICAL & MACT SHIELD',
+        badge: 'Protective',
+        sectionTitle: 'BNSS Sec 397 & MV Act Sec 164 — Free Hospital & 30-Day DAR',
+        bodyText:
+          'All hospitals must provide free immediate stabilization to road crash victims. Police must submit the Detailed Accident Report (DAR) to MACT within 30 days for no-fault compensation.'
       }
     ]
   },
   {
-    id: 'consumer-cpa-2019-amazon',
-    actName: 'Consumer Protection Act, 2019 & E-Commerce Rules, 2020',
-    sectionNumber: 'CPA 2019 Sec 2(11), 2(47), 35 & 69 + E-Commerce Rules 4 & 6 + RBI TAT Circular',
+    id: 'consumer-cpa-amazon-refund',
+    chipLabel: 'Amazon No Refund',
+    chipIcon: 'shopping',
+    sampleQuery: 'My order of 18500 rupees was cancelled on Amazon 14 days ago with no refund — can I file a consumer case?',
+    activeJurisdictionLabel: 'Consumer Protection Act (2019), E-Commerce Rules (2020) & RBI TAT Mandate',
+    actName: 'Consumer Protection Act, 2019 & RBI TAT Circular',
+    sectionNumber: 'CPA Sec 2(11), 2(47) & 35 + E-Commerce Rule 4 + RBI TAT Rule',
     legacyReference: 'Replaces Consumer Protection Act, 1986',
-    title: 'Amazon / Flipkart Cancelled Order Without Refund, Defective Product & Charging Above MRP',
+    title: 'Mandatory E-Commerce Refund, Rs 100/Day RBI Penalty & Rs 0 Court Fee',
+    shieldBadgeLabel: 'Consumer Protection Shield',
     domain: 'Consumer & E-Commerce',
     isCriminal: false,
     cognizable: 'Civil / N/A',
     bailable: 'Civil / N/A',
-    compoundable: 'Pre-litigation settlement via National Consumer Helpline (1915); Zero Court Fee for claims up to Rs 5 Lakh.',
-    maxPunishment: '100% Order Refund + 18% Interest + Rs 100/Day RBI Delayed Refund Penalty (after T+5 days) + Mental Harassment Compensation (Up to Rs 10L–50L Fine on False Ads under Sec 89)',
+    compoundable: 'Fast-track resolution via National Consumer Helpline (1915) & e-Jagriti online portal',
+    maxPunishment: '100% Refund + 18% Interest + Rs 100/Day RBI Penalty (after T+5 days) + Mental Agony Compensation (Rs 0 Court Fee up to Rs 5 Lakh)',
     maxFineNumeric: 25000,
     limitationDays: 730,
-    limitationLabel: '48 Hours for E-Commerce Grievance Acknowledgment | 5 Days for RBI Refund (Rs 100/day penalty after Day 5) | 2 Years (730 Days) to file in Consumer Court',
-    verbatimSummary: 'Holding customer money after cancelling an online order, delivering a defective/wrong item, or charging above printed MRP constitutes Deficiency in Service (Sec 2(11)) and Unfair Trade Practice (Sec 2(47)) under the Consumer Protection Act, 2019. E-commerce platforms must acknowledge grievances within 48 hours and resolve within 30 days. Under RBI Turnaround Time (TAT) rules, failed or cancelled online payments must auto-refund within T+5 days or pay Rs 100/day automatic compensation to the customer.',
-    accusedExemptionPlaybook: [
-      'Seller / Intermediary Safe Harbor: Marketplace platforms must prove they acted merely as an intermediary under IT Act Sec 79 and processed the refund instruction within statutory TAT windows.'
-    ],
-    victimActionPlaybook: [
-      'Step 1 — Free Government Mediation (Call 1915 / INGRAM Portal): Register a docket on consumerhelpline.gov.in or call 1915. The Ministry of Consumer Affairs sends a direct notice to Amazon/Flipkart/Swiggy nodal officers.',
-      'Step 2 — Claim Rs 100 Per Day Automatic RBI Penalty: If a prepaid UPI/Card order was cancelled and refund is delayed beyond T+5 working days, demand Rs 100/day statutory compensation under the RBI TAT Circular.',
-      'Step 3 — File Online Consumer Case for Rs 0 Court Fee (e-Jagriti / e-Daakhil): For claims up to Rs 5,00,000 (Rs 5 Lakh), the Consumer Commission filing fee is Rs 0 (100% Free) and no lawyer is required.'
-    ],
-    requiredDocuments: [
-      'Tax Invoice / Order Confirmation Screenshot & Cancellation Email/SMS',
-      'Bank / UPI Statement showing debit and 12-digit UTR reference number',
-      'Customer Support Chat/Ticket Screenshot showing refusal or >5 day delay'
-    ],
-    officialHelpline: { name: 'National Consumer Helpline (NCH) & e-Jagriti Court Portal', phone: '1915 / 1800-11-4000', portal: 'https://consumerhelpline.gov.in' },
-    keywords: ['amazon', 'flipkart', 'zomato', 'swiggy', 'order', 'cancelled', 'refund', 'consumer', 'defective', 'damaged', 'mrp', 'overcharging', 'ecommerce', 'shopping', '1915', 'edaakhil', 'ejagriti'],
-    decisionTree: [
+    limitationLabel: '48 Hours for Grievance Ticket | T+5 Days for RBI Auto-Refund (Rs 100/day penalty after Day 5) | 2 Years Consumer Court Limit',
+    primaryStatutoryRule:
+      'Withholding customer funds after cancelling an online order or delivering a defective item constitutes Deficiency in Service (CPA Sec 2(11)) and Unfair Trade Practice (Sec 2(47)). Under the RBI Harmonisation of Turnaround Time (TAT) Circular, failed or cancelled online payments must be refunded within T+5 working days, failing which the customer is entitled to Rs 100 per day in automatic compensation.',
+    subHighlights: [
       {
-        id: 'refund_delay',
-        question: 'How many working days have passed since the online order was cancelled or payment failed?',
-        options: [
-          { label: 'More than 5 working days (T+5 breached)', scoreDelta: 30, explanation: 'Triggers both Consumer Protection Act Deficiency in Service AND RBI Rs 100/day automatic compensation!' },
-          { label: 'Less than 5 working days', scoreDelta: 10, explanation: 'Platform must acknowledge grievance within 48 hours; file on 1915 if ignored.' }
-        ]
+        iconType: 'clock',
+        title: 'Rs 100/Day Automatic RBI Penalty',
+        description:
+          'For every day a cancelled prepaid/UPI/Card refund is delayed past T+5 working days, RBI mandates Rs 100/day compensation to the customer.'
       },
       {
-        id: 'claim_value',
-        question: 'What is the total value of the product/service and compensation claimed?',
-        options: [
-          { label: 'Up to Rs 5,00,000 (Rs 5 Lakh)', scoreDelta: 20, explanation: '100% FREE filing (Rs 0 Court Fee) in the District Consumer Commission via e-Jagriti!' },
-          { label: 'Between Rs 5 Lakh and Rs 50 Lakh', scoreDelta: 15, explanation: 'Filed in District Commission with nominal Rs 200 to Rs 2,000 court fee.' }
-        ]
+        iconType: 'file',
+        title: 'Rs 0 Court Fee on e-Jagriti',
+        description:
+          'For consumer claims up to Rs 5,00,000 (Rs 5 Lakh), online filing on e-Jagriti / e-Daakhil is 100% FREE (Rs 0 fee) and requires no advocate.'
+      }
+    ],
+    specialProtectionBanner:
+      'Special Protection: Under E-Commerce Rule 4(4), Amazon/Flipkart must appoint a Grievance Officer, acknowledge your complaint within 48 hours, and resolve within 30 days.',
+    remedyFooterText:
+      'Remedy: Lodge docket on National Consumer Helpline (1915 / consumerhelpline.gov.in) or file online at e-jagriti.gov.in.',
+    accusedExemptionPlaybook: [
+      'Intermediary Safe Harbor (IT Act Section 79): Marketplace platforms can only claim exemption if they prove they did not initiate the cancellation, processed the refund instruction within T+5 days, and complied with E-Commerce Rules, 2020.'
+    ],
+    victimActionPlaybook: [
+      'Step 1 — Call 1915 (National Consumer Helpline): File a pre-litigation grievance on consumerhelpline.gov.in. The Ministry directly notifies the e-commerce company nodal officer.',
+      'Step 2 — Demand RBI Rs 100/Day Delayed Refund Compensation: Cite RBI Circular DPSS.CO.PD No.629/02.01.014/2019-20 for any refund delayed beyond 5 working days.',
+      'Step 3 — File Online for Rs 0 Court Fee: Upload your invoice and bank debit screenshot on e-jagriti.gov.in in the District Consumer Commission (pecuniary jurisdiction up to Rs 50 Lakh; Rs 0 fee up to Rs 5 Lakh).'
+    ],
+    requiredDocuments: [
+      'Order Invoice, Cancellation SMS/Email & Grievance Ticket Number',
+      'Bank / UPI Statement showing debit and 12-digit UTR reference',
+      'BSA Section 63(4) Certificate for app/chat screenshots'
+    ],
+    officialHelpline: { name: 'National Consumer Helpline & e-Jagriti', phone: '1915 | 1800-11-4000', portal: 'https://consumerhelpline.gov.in' },
+    keywords: ['amazon', 'flipkart', 'zomato', 'swiggy', 'order', 'cancelled', 'refund', 'consumer', 'defective', 'mrp', 'ecommerce', '1915', 'edaakhil', 'ejagriti', 'shopping'],
+    ingredients: [
+      { id: 'con-1', label: 'Refund delayed beyond T+5 working days (RBI Rs 100/day rule)', weightDelta: 30, defaultChecked: true },
+      { id: 'con-2', label: 'Order invoice & bank UTR debit proof available', weightDelta: 25, defaultChecked: true },
+      { id: 'con-3', label: 'Total claim is under Rs 5 Lakh (Rs 0 Court Fee)', weightDelta: 20, defaultChecked: true }
+    ],
+    provisions: [
+      {
+        actHeader: 'CONSUMER PROTECTION ACT, 2019',
+        badge: 'Binding',
+        sectionTitle: 'Section 2(11) & 2(47) — Deficiency & Unfair Trade',
+        bodyText:
+          'Withholding refunds after unilateral order cancellation or delivering defective goods constitutes statutory deficiency in service and unfair trade practice cognizable by the District Commission.'
+      },
+      {
+        actHeader: 'RBI MANDATORY TAT CIRCULAR',
+        badge: 'Remedy',
+        sectionTitle: 'T+5 Refund Rule — Rs 100/Day Compensation',
+        bodyText:
+          'In case of failed or cancelled e-commerce/card/UPI transactions, reversal must be effected within T+5 days. Delay beyond T+5 attracts proactive compensation of Rs 100 per day.'
+      },
+      {
+        actHeader: 'E-COMMERCE RULES, 2020',
+        badge: 'Shield',
+        sectionTitle: 'Rule 4(4) & 4(8) — 48-Hr Ticket & No Unfair Fee',
+        bodyText:
+          'Every e-commerce entity must acknowledge consumer complaints with a ticket number within 48 hours and cannot impose cancellation charges unless borne equally when the platform cancels.'
       }
     ]
   },
   {
-    id: 'cyber-upi-1930-ni-138',
-    actName: 'Information Technology Act, 2000, BNS 2023 & Negotiable Instruments Act, 1881',
-    sectionNumber: 'IT Act Sec 66C & 66D + BNS Sec 318(4) + NI Act Sec 138 & 143A + RBI Zero-Liability Rule',
-    legacyReference: 'Formerly IPC Sec 420',
-    title: 'Bank / UPI Money Stolen (1930 Freeze & 100% RBI Refund), Loan Recovery Harassment & Cheque Bounce (Sec 138)',
+    id: 'property-kabza-rera-tenancy',
+    chipLabel: 'Land Kabza & RERA',
+    chipIcon: 'home',
+    sampleQuery: 'Neighbor broke the lock and occupied my plot (kabza) 3 months ago OR Builder delayed my flat possession by 24 months',
+    activeJurisdictionLabel: 'BNS 2023, Specific Relief Act (1963), RERA (2016) & Senior Citizens Act (2007)',
+    actName: 'Specific Relief Act, 1963, BNS 2023 & RERA 2016',
+    sectionNumber: 'BNS Sec 329 + SRA Sec 6 + RERA Sec 18 + Senior Citizens Act Sec 23',
+    legacyReference: 'Formerly IPC Sec 441, 447 & 448',
+    title: '6-Month Fast-Track Kabza Eviction & RERA Sec 18 (SBI MCLR + 2%) Shield',
+    shieldBadgeLabel: 'Property & RERA Shield',
+    domain: 'Property, Rent & RERA',
+    isCriminal: true,
+    cognizable: 'Cognizable',
+    bailable: 'Bailable',
+    compoundable: 'Criminal Trespass (BNS Sec 329) is compoundable by the property possessor under BNSS Sec 359',
+    maxPunishment: 'Summary Eviction within 6m (SRA Sec 6) | ~10.85% RERA Delay Interest (Sec 18) | 2x/4x Rent Penalty on Overstaying Tenant',
+    maxFineNumeric: 5000,
+    limitationDays: 180,
+    limitationLabel: '6 Months (180 Days) strict deadline to file a summary possession suit under Section 6 of Specific Relief Act!',
+    primaryStatutoryRule:
+      'If dispossessed of immovable property without consent, Section 6 of the Specific Relief Act, 1963 empowers you to file a fast-track summary suit within 6 months (180 days) to recover possession based solely on prior possession—without a long title trial. For delayed builder flats, RERA Section 18 overrides unfair Rs 5/sq.ft clauses and guarantees SBI Highest MCLR + 2% (~10.85% p.a.) simple interest.',
+    subHighlights: [
+      {
+        iconType: 'home',
+        title: 'SRA Sec 6 (6-Month Kabza Suit) & CPC Order 39',
+        description:
+          'File within 180 days of lock-breaking using electricity/tax bills as prior possession proof, paired with a CPC Order 39 stay injunction.'
+      },
+      {
+        iconType: 'shield',
+        title: 'RERA Sec 18 (9x Payout) & Senior Gift Deed',
+        description:
+          'RERA Sec 18 pays ~10.85% interest on delayed flats. Under Sec 23 Senior Citizens Act, parents (60+) can cancel a Gift Deed if children neglect them.'
+      }
+    ],
+    specialProtectionBanner:
+      'Special Protection: Flat tenants under Model Tenancy Act have a 2-month deposit cap & 24-hr entry notice (overstaying attracts 2x to 4x rent penalty). PG students are Licensees under the Indian Contract Act.',
+    remedyFooterText:
+      'Remedy: File FIR under BNS Sec 329 + Civil Summary Suit under SRA Sec 6 (or RERA Authority Form for delayed flats).',
+    accusedExemptionPlaybook: [
+      'Lawful Entry / Tenant Defense: A tenant or PG licensee who entered lawfully under an agreement cannot be convicted of criminal trespass (BNS Sec 329) merely because the lease expired—eviction is purely civil.',
+      'PG Licensee vs. Lease Tenant: Paying Guest (PG) occupants are governed by the Indian Contract Act, 1872 rather than legacy state rent control acts.'
+    ],
+    victimActionPlaybook: [
+      'File Within 180 Days (Specific Relief Act Section 6): Do not let 6 months pass after illegal dispossession. Attach your electricity (BESCOM/Discom) bill and property tax receipt and ask for a Temporary Injunction under CPC Order 39 Rules 1 & 2.',
+      'RERA Section 18 Builder Delay Election: Choose Route A (100% Refund + ~10.85% SBI MCLR+2% interest) or Route B (Keep flat + ~10.85% monthly delay interest until Occupancy Certificate handover).',
+      'Senior Citizen Gift Deed Revocation (Section 23 Senior Citizens Act, 2007): Parents aged 60+ mistreated after gifting property to children can petition the SDO Maintenance Tribunal to declare the Gift Deed void.'
+    ],
+    requiredDocuments: [
+      'Sale Deed / Gift Deed / Khata / Patta or Builder-Buyer Agreement (BBA)',
+      'Electricity Bill & Property Tax Receipt proving settled possession prior to kabza',
+      'Photographs of broken lock + Police FIR under BNS Sec 329'
+    ],
+    officialHelpline: { name: 'DLSA Legal Aid & Senior Citizen Helpline', phone: '15100 | 14567', portal: 'https://ecourts.gov.in' },
+    keywords: ['kabza', 'property', 'land', 'plot', 'house', 'trespass', 'lock', 'tenant', 'rent', 'pg', 'rera', 'builder', 'flat', 'delay', 'gift deed', '329', 'section 6', 'section 18'],
+    ingredients: [
+      { id: 'prop-1', label: 'Dispossession occurred within last 6 months (<180 days)', weightDelta: 30, defaultChecked: true },
+      { id: 'prop-2', label: 'Electricity / Tax receipt or Builder BBA proof available', weightDelta: 25, defaultChecked: true },
+      { id: 'prop-3', label: 'Senior Citizen (60+) or Woman Shared Household right', weightDelta: 20, defaultChecked: false }
+    ],
+    provisions: [
+      {
+        actHeader: 'SPECIFIC RELIEF ACT, 1963 & BNS 2023',
+        badge: 'Binding',
+        sectionTitle: 'SRA Section 6 & BNS Section 329 — Summary Recovery',
+        bodyText:
+          'Any person dispossessed without consent of immovable property may recover possession via a summary suit filed within 6 months, irrespective of title claims. Criminal trespass carries up to 3 months–1 year jail.'
+      },
+      {
+        actHeader: 'RERA ACT, 2016 (SUPREME COURT RULE)',
+        badge: 'Remedy',
+        sectionTitle: 'Section 18(1) — SBI MCLR + 2% Delay Compensation',
+        bodyText:
+          'Overrides one-sided Rs 5/sq.ft builder clauses. Buyers have an unqualified right to 100% refund with ~10.85% interest or monthly delay interest until Occupancy Certificate handover.'
+      },
+      {
+        actHeader: 'SENIOR CITIZENS ACT, 2007 & PWDVA 2005',
+        badge: 'Protective',
+        sectionTitle: 'Section 23 Gift Deed Voidance & Sec 17 Shared Home',
+        bodyText:
+          'Property gifted by senior citizens (60+) on condition of care can be declared void by the Maintenance Tribunal if children neglect them. Women hold an absolute right to reside in the shared household (PWDVA Sec 17).'
+      }
+    ]
+  },
+  {
+    id: 'cyber-upi-1930-tax-440',
+    chipLabel: 'Bank Fraud & Tax Notice',
+    chipIcon: 'alert',
+    sampleQuery: 'Money stolen from my bank account via UPI scam 2 days ago OR received Income Tax penalty notice under Sec 439/270A',
+    activeJurisdictionLabel: 'IT Act (2000), RBI Zero-Liability Rule, NI Act (1881) & Income-tax Act (2025)',
+    actName: 'IT Act 2000, RBI Circular, NI Act 1881 & Income-tax Act 2025',
+    sectionNumber: 'IT Act Sec 66D + BNS Sec 318 + NI Act Sec 138 + ITA 2025 Sec 439 & 440',
+    legacyReference: 'Formerly IPC 420 & Income Tax Act 1961 Sec 270A / 270AA',
+    title: '1930 Cyber Lien Freeze, 100% RBI Bank Refund & 30-Day Tax Immunity',
+    shieldBadgeLabel: 'Financial & Tax Shield',
     domain: 'Cyber, Bank & Cheque',
     isCriminal: true,
     cognizable: 'Cognizable',
     bailable: 'Bailable',
-    compoundable: 'Cheque Bounce (NI Act Sec 138) & Cyber Cheating (BNS Sec 318) are Compoundable upon repayment.',
-    maxPunishment: 'Up to 3–7 Years Jail (IT Act 66D / BNS 318 Cyber Fraud) | Up to 2 Years Jail OR 200% (2x) Cheque Amount Fine + 20% Interim Payout (NI Act Sec 138 & 143A)',
+    compoundable: '100% Tax Penalty Immunity under Sec 440 ITA 2025 (30 days) | 15-Day Cheque Bounce Safe Harbor (NI Act Sec 138)',
+    maxPunishment: '100% Bank Refund if reported in 3 Days (RBI Rule) | 50%/200% Tax Penalty (Waived 100% under Sec 440 if paid in 30 days)',
     maxFineNumeric: 100000,
     limitationDays: 3,
-    limitationLabel: '3 Working Days to report Bank/UPI fraud for 100% RBI Zero-Liability Refund | 30 Days to send Cheque Bounce Legal Notice',
-    verbatimSummary: '1) UPI/Bank Fraud: Under IT Act Sec 66C/66D & BNS Sec 318(4), online impersonation and OTP/UPI fraud carry up to 3–7 years jail. Under RBI Zero-Liability Circular, reporting unauthorized electronic transactions within 3 working days entitles the customer to a 100% bank refund within 10 days. 2) Cheque Bounce (NI Act Sec 138): Dishonor of a cheque for insufficient funds requires a written Demand Notice within 30 days of bank return memo and gives the drawer 15 days to pay. 3) Loan Default Shield: Missing a personal loan/credit card EMI is a 100% CIVIL matter—police cannot arrest you, and recovery agents cannot call before 8 AM or after 7 PM.',
-    accusedExemptionPlaybook: [
-      '15-Day Cheque Bounce Safe Harbor (NI Act Section 138 Proviso (c)): Even after a cheque bounces and you receive a legal notice, if you pay the cheque amount within 15 days of receiving the notice, NO criminal offense is committed and no case can be filed!',
-      'Security Cheque Defense: If a post-dated cheque was given purely as security and there was no legally enforceable debt on the date of presentation, Section 138 does not attract conviction.',
-      'Loan EMI Default Is NOT a Crime: If recovery agents threaten police arrest for unpaid personal loans or credit cards, cite RBI Fair Practices Code & BNS Sec 351 (Criminal Intimidation).'
-    ],
-    victimActionPlaybook: [
-      'Golden Hour Cyber Freeze (Call 1930 Immediately): Calling 1930 or reporting on cybercrime.gov.in triggers the CFCFRMS automated lien/debit freeze on the fraudster bank account before money is withdrawn.',
-      'RBI 3-Day 100% Refund Mandate: Submit a written report to your bank within 3 working days of an unauthorized transaction. Your liability is Rs 0, and the bank must credit the shadow reversal within 10 working days (escalate to RBI Ombudsman cms.rbi.org.in if refused).',
-      '20% Immediate Interim Cheque Payout (NI Act Section 143A): When filing a Section 138 cheque bounce case, ask the court for an immediate 20% interim compensation payout from the accused while the trial runs.'
-    ],
-    requiredDocuments: [
-      'Bank Statement showing 12-digit UTR / Transaction ID & SMS alert screenshot',
-      '1930 NCRP Cyber Acknowledgment Number OR Original Bounced Cheque + Bank Return Memo',
-      'Copy of 30-Day Legal Demand Notice & Postal Delivery Receipt (for Cheque Bounce)'
-    ],
-    officialHelpline: { name: 'National Cyber Crime Helpline & RBI Ombudsman', phone: '1930 / 14448', portal: 'https://cybercrime.gov.in' },
-    keywords: ['bank', 'upi', 'stolen', 'scam', 'fraud', 'otp', 'phishing', '1930', 'cyber', 'cheque', 'bounce', '138', 'loan', 'recovery agent', 'emi', 'credit card', '66c', '66d', '318'],
-    decisionTree: [
+    limitationLabel: '3 Working Days to report UPI/Bank Fraud for 100% RBI Refund | 30 Days for Sec 440 Tax Penalty Immunity',
+    primaryStatutoryRule:
+      'For unauthorized UPI/bank cyber fraud, calling 1930 within the Golden Hour triggers an automated CFCFRMS lien freeze on the recipient bank account, and reporting to your bank within 3 working days guarantees Rs 0 customer liability (100% refund within 10 days) under RBI rules. For Income Tax under-reporting notices (50% penalty under Sec 439 ITA 2025), paying base tax + interest within 30 days grants 100% immunity from penalty and prosecution under Section 440.',
+    subHighlights: [
       {
-        id: 'financial_issue',
-        question: 'Which financial or banking issue occurred?',
-        options: [
-          { label: 'Money stolen from Bank / UPI / Card (Reported within 3 Days)', scoreDelta: 35, explanation: 'Call 1930 for instant account freeze + eligible for 100% RBI Zero-Liability Bank Refund!' },
-          { label: 'Cheque Bounced (NI Act Sec 138 — Notice within 30 Days)', scoreDelta: 25, explanation: 'Up to 200% fine + 20% interim compensation under Sec 143A if unpaid within 15 days of notice.' },
-          { label: 'Loan Recovery Agent threatening arrest / calling family', scoreDelta: 30, explanation: '100% Civil Dispute; police cannot arrest for EMI default; agent harassment violates RBI rules & BNS 351.' }
-        ]
+        iconType: 'shield',
+        title: '1930 Cyber Freeze & 3-Day RBI Refund',
+        description:
+          'Report on 1930 / cybercrime.gov.in immediately. Reporting unauthorized fraud within 3 working days mandates 100% shadow reversal by your bank.'
+      },
+      {
+        iconType: 'clock',
+        title: '30-Day Tax Immunity & 15-Day Cheque Cure',
+        description:
+          'Sec 440 ITA 2025 waives 100% of the 50% tax penalty if paid within 30 days. Paying a bounced cheque within 15 days of notice bars criminal prosecution.'
       }
-    ]
-  },
-  {
-    id: 'women-gratuity-rti-lsaa',
-    actName: 'PWDVA 2005, Payment of Gratuity Act 1972, RTI Act 2005 & Legal Services Authorities Act 1987',
-    sectionNumber: 'PWDVA Sec 12 & 17 + Gratuity Act Sec 4 + RTI Act Sec 7 & 20 + LSAA Sec 12',
-    legacyReference: 'Constitutional Mandate under Article 21 & Article 39A',
-    title: 'Domestic Violence Shared Home Shield, Unpaid Salary/Gratuity Calculator, 30-Day RTI & Free Court Lawyer',
-    domain: 'Women, Senior Citizen & Labour',
-    isCriminal: false,
-    cognizable: 'Civil / N/A',
-    bailable: 'Civil / N/A',
-    compoundable: 'Settled via DLSA / National Lok Adalat with 100% refund of court fees.',
-    maxPunishment: 'Right to reside in Shared Household (PWDVA Sec 17) | Gratuity = (Basic + DA) x 15/26 x Years + 10% Interest | Rs 250/day Penalty on Officer delaying RTI (up to Rs 25,000)',
-    maxFineNumeric: 25000,
-    limitationDays: 30,
-    limitationLabel: '30 Days for Employer to pay Gratuity | 30 Days for RTI Reply (48 Hours if Life or Liberty is involved!)',
-    verbatimSummary: '1) Women Shared Home Right (PWDVA Sec 12 & 17): Every woman in a domestic relationship has the legal right to reside in the shared household (even if she owns 0% of the house) and obtain immediate protection and maintenance orders via a Domestic Incident Report (DIR). 2) Free Lawyer for All Women (LSAA Sec 12(c)): Every woman and child in India gets a 100% FREE government court lawyer regardless of income. 3) Gratuity Formula (Sec 4): Mandatory after 5 years of service at (Last Drawn Basic + DA) x 15 / 26 x Completed Years. 4) RTI Act Sec 7 & 20: Government departments must answer within 30 days (48 hours for life/liberty) or face Rs 250/day penalty up to Rs 25,000.',
+    ],
+    specialProtectionBanner:
+      'Special Protection: Personal loan or credit card EMI default is 100% CIVIL—police cannot arrest you, and recovery agents cannot call before 8 AM or after 7 PM or harass family (BNS Sec 351).',
+    remedyFooterText:
+      'Remedy: Call 1930 immediately for cyber freeze, escalate bank refusals to RBI Ombudsman (cms.rbi.org.in), or file Sec 440 Tax Immunity Form.',
     accusedExemptionPlaybook: [
-      'Gratuity Forfeiture Exception (Section 4(6) Gratuity Act): An employer can only withhold gratuity if the employee was terminated for riotous/violent conduct or moral turpitude causing proven financial damage—never for normal resignation.'
+      '30-Day 100% Tax Penalty & Prosecution Immunity (Section 440 ITA 2025 / Formerly Sec 270AA): Pay the base tax and interest within 30 days of the assessment order and do not appeal to get 100% waiver of the 50% penalty.',
+      '15-Day Cheque Bounce Cure (NI Act Section 138 Proviso (c)): Paying the cheque amount within 15 days of receiving the 30-day legal demand notice completely extinguishes criminal liability.',
+      'Loan EMI Default Shield: Missing loan EMIs is not a crime; recovery agent threats of police arrest violate RBI guidelines and BNS Sec 351.'
     ],
     victimActionPlaybook: [
-      '100% Free Government Lawyer (Section 12 Legal Services Authorities Act): All women, children, SC/ST citizens, disabled persons, factory workmen, and people in custody get a FREE lawyer and Rs 0 court fees regardless of salary. Call 15100 or Tele-Law 1800-11-9696.',
-      'Domestic Violence Residence Order (PWDVA Section 12 & 17): Ask the Protection Officer or Magistrate for an immediate Residence Order so in-laws or husband cannot throw you out of the house.',
-      'Use a Rs 10 RTI Application (RTI Act Section 6 & 7) when Police/Tax/Municipal Officers stall your file: Ask for daily progress on your complaint. If life or liberty is at stake, they must reply in 48 hours!'
+      'Dial 1930 in the Golden Hour: Triggers CFCFRMS to freeze the scammer bank account before cash withdrawal.',
+      'Serve Written Notice to Bank Within 3 Working Days: Locks in Zero Customer Liability under the RBI Electronic Banking Circular (10-day shadow credit rule).',
+      'Claim 20% Interim Compensation in Cheque Bounce Cases (NI Act Section 143A): Ask the Magistrate for an immediate 20% interim payout from the drawer.'
     ],
     requiredDocuments: [
-      'Appointment Letter, Last 3 Salary Slips & Relieving Letter (for Gratuity/Salary)',
-      'Domestic Incident Report (DIR) via Protection Officer or 181 Women Helpline',
-      'Self-Affidavit of eligibility for Free Legal Aid (Form via DLSA / 15100)'
+      'Bank Statement showing 12-digit UTR number & 1930 NCRP Acknowledgment',
+      'Income Tax Assessment Order bearing valid computer-generated DIN (Article 265)',
+      'Original Bounced Cheque, Bank Return Memo & 30-Day Demand Notice Postal Receipt'
     ],
-    officialHelpline: { name: 'NALSA Free Legal Aid & Women Helpline', phone: '15100 / 181 / 1800-11-9696', portal: 'https://nalsa.gov.in' },
-    keywords: ['woman', 'wife', 'domestic violence', 'husband', 'inlaws', 'shared home', 'alimony', 'maintenance', 'gratuity', 'salary', 'employer', 'hr', 'rti', 'free lawyer', 'legal aid', '15100', 'section 12'],
-    decisionTree: [
+    officialHelpline: { name: 'National Cyber Helpline & RBI Ombudsman', phone: '1930 | 14448', portal: 'https://cybercrime.gov.in' },
+    keywords: ['upi', 'bank', 'stolen', 'scam', 'fraud', '1930', 'cyber', 'tax', 'income tax', 'gst', 'penalty', '439', '440', '270a', '270aa', 'cheque', 'bounce', '138', 'loan', 'recovery agent'],
+    ingredients: [
+      { id: 'fin-1', label: 'Cyber fraud reported on 1930 & Bank within 3 working days', weightDelta: 30, defaultChecked: true },
+      { id: 'fin-2', label: 'Tax paid within 30 days (Sec 440) OR Cheque paid in 15 days', weightDelta: 25, defaultChecked: true },
+      { id: 'fin-3', label: '12-digit Bank UTR & BSA Sec 63(4) certificate ready', weightDelta: 20, defaultChecked: false }
+    ],
+    provisions: [
       {
-        id: 'citizen_need',
-        question: 'Which protection or statutory calculation do you need?',
-        options: [
-          { label: 'Domestic Violence / Threats of being thrown out of home', scoreDelta: 35, explanation: 'Protected by PWDVA Sec 12 & 17 Shared Household Right + 100% Free Lawyer under Sec 12(c) LSAA.' },
-          { label: 'Employer withholding Gratuity or Full & Final Salary after 5+ years', scoreDelta: 25, explanation: 'Employer must pay Gratuity within 30 days under Sec 4(2) or pay statutory simple interest.' },
-          { label: 'Government/Police officer stalling my file — File RTI', scoreDelta: 20, explanation: 'RTI Sec 7 mandates 30-day reply (48 hours for life/liberty) with Rs 250/day penalty on the PIO.' }
-        ]
+        actHeader: 'RBI ZERO-LIABILITY CIRCULAR & IT ACT 2000',
+        badge: 'Protective',
+        sectionTitle: '3-Day Reporting Rule & Sec 66D Cyber Fraud',
+        bodyText:
+          'Zero liability rests on the customer when unauthorized electronic banking transactions are reported within 3 working days. Bank must credit shadow reversal within 10 days. Cheating by personation carries up to 3–7 years jail.'
+      },
+      {
+        actHeader: 'INCOME-TAX ACT, 2025 (REPLACES 1961 ACT)',
+        badge: 'Shield',
+        sectionTitle: 'Sections 439 & 440 — Penalty & 100% Immunity',
+        bodyText:
+          'Under-reporting attracts 50% penalty and misreporting attracts 200% penalty (Sec 439). Paying base tax and interest within 30 days of order grants 100% immunity from penalty and prosecution (Sec 440).'
+      },
+      {
+        actHeader: 'NEGOTIABLE INSTRUMENTS ACT, 1881',
+        badge: 'Binding',
+        sectionTitle: 'Section 138 & 143A — Cheque Bounce & 20% Payout',
+        bodyText:
+          'Requires presentation within 3 months, written notice within 30 days of dishonor, and 15-day payment grace window. Courts may award 20% interim compensation under Section 143A.'
       }
     ]
   }
 ];
 
 export const NAIVE_BAYES_TRAINING_DATA: { text: string; domain: LawSection['domain'] }[] = [
-  { text: 'speeding car hit bike broke leg fracture ran away accident hospital mact rash driving 281 106', domain: 'Road Accident & Traffic' },
-  { text: 'drunk driver jumped red signal hit pedestrian fled scene without reporting police ambulance', domain: 'Road Accident & Traffic' },
-  { text: 'neighbor broke lock occupied vacant land plot kabza trespass tenant refusing vacate rent deposit pg', domain: 'Property, Rent & RERA' },
-  { text: 'builder delayed flat possession rera section 18 occupancy certificate mclr interest gift deed parents', domain: 'Property, Rent & RERA' },
-  { text: 'income tax notice under reporting misreporting 200 percent penalty gst fake invoice 439 270a evasion', domain: 'Tax & GST Offenses' },
-  { text: 'tax department assessment order immunity 30 days 440 270aa cgst input tax credit arrest', domain: 'Tax & GST Offenses' },
-  { text: 'money stolen bank account upi scam otp fraud 1930 cyber crime cheque bounce 138 loan recovery agent', domain: 'Cyber, Bank & Cheque' },
-  { text: 'unauthorised debit transaction credit card phishing link bounced cheque legal notice 15 days', domain: 'Cyber, Bank & Cheque' },
-  { text: 'amazon cancelled order no refund flipkart defective phone consumer court edaakhil overcharging mrp', domain: 'Consumer & E-Commerce' },
-  { text: 'online shopping delivery delayed deficiency in service unfair trade practice 1915 refund delayed', domain: 'Consumer & E-Commerce' },
-  { text: 'traffic police snatched bike keys digilocker police entered house without warrant arrest notice 35 41a', domain: 'Police, Arrest & Bail Rights' },
-  { text: 'police station refused fir zero fir efir 3 days signature police hit me custody bail 478 479', domain: 'Police, Arrest & Bail Rights' },
-  { text: 'domestic violence husband inlaws throwing out of house gratuity unpaid salary employer rti free lawyer', domain: 'Women, Senior Citizen & Labour' },
-  { text: 'woman night arrest free legal aid 15100 senior citizen maintenance tribunal 48 hours rti application', domain: 'Women, Senior Citizen & Labour' }
+  { text: 'traffic police snatched bike keys digilocker enter home without warrant arrest notice 35 44 126', domain: 'Police, Arrest & Bail Rights' },
+  { text: 'police refused fir zero fir efir 3 days signature magistrate 173 175 default bail 187', domain: 'Police, Arrest & Bail Rights' },
+  { text: 'speeding car hit bike fracture ran away hit and run 281 125 106 mact dar free hospital', domain: 'Road Accident & Traffic' },
+  { text: 'amazon cancelled order no refund flipkart defective consumer court 1915 rbi 100 per day', domain: 'Consumer & E-Commerce' },
+  { text: 'neighbor broke lock occupied land kabza 329 specific relief section 6 rera builder delay section 18 gift deed', domain: 'Property, Rent & RERA' },
+  { text: 'money stolen bank account upi scam 1930 cheque bounce 138 income tax notice 439 440 270a loan recovery', domain: 'Cyber, Bank & Cheque' }
 ];
