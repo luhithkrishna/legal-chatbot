@@ -1,5 +1,5 @@
 // setup-app.mjs
-// Clean NyayaLogic India Deterministic Legal Engine (Zero AI)
+// Clean NyayaLogic India Deterministic Legal Engine (Zero AI) + Browser Extension Hydration Shield
 import fs from 'fs';
 import path from 'path';
 
@@ -10,6 +10,32 @@ if (!fs.existsSync(rawPdfsDir)) {
 }
 
 const files = {
+  // ============================================================================
+  // 0. ROOT LAYOUT WITH BROWSER-EXTENSION HYDRATION SHIELD
+  // ============================================================================
+  'src/app/layout.tsx': `import type { Metadata } from 'next';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'NyayaLogic India — Deterministic Legal & Citizen Rights Engine',
+  description: '0% Generative Hallucination • Bare Act & Statutory Grounds'
+};
+
+export default function RootLayout({
+  children
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className="h-full antialiased dark" suppressHydrationWarning>
+      <body className="min-h-full bg-[#070b14] text-slate-100" suppressHydrationWarning>
+        {children}
+      </body>
+    </html>
+  );
+}
+`,
+
   // ============================================================================
   // 1. STATUTORY CORPUS, HINGLISH THESAURUS & LEGACY-TO-MODERN MAPPER
   // ============================================================================
@@ -1167,7 +1193,6 @@ import {
   Key,
   Home,
   FileText,
-  Car,
   AlertTriangle,
   Check,
   CheckCircle2,
@@ -1176,7 +1201,6 @@ import {
   Upload,
   Download,
   Sliders,
-  Plus,
   RefreshCw,
   ArrowRight,
   Send
@@ -1188,7 +1212,6 @@ import {
 } from '@/lib/legal-data';
 import {
   retrieveLawSections,
-  tokenizeAndExpand,
   parseBareActTextIntoSections,
   RetrievalMatch
 } from '@/lib/rag-engine';
@@ -1321,13 +1344,12 @@ export default function NyayaLogicCleanApp() {
   const [newLawKeywords, setNewLawKeywords] = useState<string>('');
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const k = params.get('key');
-      const mode = params.get('mode');
-      if (k) setTenantKey(k);
-      if (mode === 'guest') setIsGuestReadOnly(true);
-    }
+    const params = new URLSearchParams(window.location.search);
+    const k = params.get('key');
+    const mode = params.get('mode');
+    if (k) setTenantKey(k);
+    if (mode === 'guest') setIsGuestReadOnly(true);
+
     executeDeterministicQuery(
       'Can traffic police snatch my bike keys or enter my home without a warrant?',
       true
@@ -1362,7 +1384,6 @@ export default function NyayaLogicCleanApp() {
     const chosen = top && top.combinedConfidencePct >= 25 ? top : res.matches[0];
     setActiveMatch(chosen);
 
-    // Set default checked ingredients for the matched section
     if (chosen?.section.ingredients) {
       const defaults: Record<string, boolean> = {};
       chosen.section.ingredients.forEach((ing) => {
@@ -1389,7 +1410,7 @@ export default function NyayaLogicCleanApp() {
         {
           id: \`gap-\${Date.now()}\`,
           query: queryText,
-          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          timestamp: '2026-11-13 17:30',
           topMatchScore: score,
           reason,
           count: 1
@@ -1401,7 +1422,6 @@ export default function NyayaLogicCleanApp() {
 
   const currentSection = activeMatch?.section || INITIAL_LAW_CORPUS[0];
 
-  // Calculate Live Ingredient Match % based on checked boxes on the right sidebar
   const ingredientMatchPct = useMemo(() => {
     const baseScore = 18.5;
     const bonus = currentSection.ingredients.reduce((sum, ing) => {
@@ -1410,7 +1430,6 @@ export default function NyayaLogicCleanApp() {
     return Math.min(98.5, Number((baseScore + bonus).toFixed(1)));
   }, [currentSection, checkedIngredients]);
 
-  // Two-Way Line Item Math
   const updateLineItemTwoWay = (
     index: number,
     field: 'item_name' | 'unit_type' | 'qty' | 'rate' | 'total_amount',
@@ -1436,7 +1455,6 @@ export default function NyayaLogicCleanApp() {
     });
   };
 
-  // Scan Local /raw-pdfs Folder on Computer
   const handleScanLocalRawPdfsFolder = async () => {
     setPdfUploadStatus('Scanning C:\\Users\\...\\legal-chatbot\\raw-pdfs folder...');
     try {
@@ -1466,7 +1484,6 @@ export default function NyayaLogicCleanApp() {
     }
   };
 
-  // Browser Multi-File PDF Upload (Ctrl+A)
   const handleBrowserPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0) return;
@@ -1513,7 +1530,6 @@ export default function NyayaLogicCleanApp() {
          ===================================================================== */}
       <header className="border-b border-[#161f33] bg-[#090e1a] px-6 py-3.5">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
-          {/* Brand Left */}
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-[#1a1710] border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-inner">
               <Scale className="w-5 h-5" />
@@ -1533,7 +1549,6 @@ export default function NyayaLogicCleanApp() {
             </div>
           </div>
 
-          {/* Right Action Pills + Subtle Owner Vault Icon */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => setShowLegalAidModal(true)}
@@ -1565,11 +1580,8 @@ export default function NyayaLogicCleanApp() {
           2. MAIN 2-COLUMN WORKSPACE (LEFT FINDING + RIGHT STATUTORY PROVISIONS)
          ===================================================================== */}
       <main className="max-w-[1440px] mx-auto w-full flex-1 grid grid-cols-1 lg:grid-cols-12">
-        {/* -------------------------------------------------------------------
-            LEFT COLUMN (7 COLS): CITIZEN QUERY + STATUTORY DETERMINISTIC FINDING
-           ------------------------------------------------------------------- */}
+        {/* LEFT COLUMN (7 COLS): CITIZEN QUERY + STATUTORY DETERMINISTIC FINDING */}
         <section className="lg:col-span-7 border-r border-[#161f33] flex flex-col justify-between p-6 space-y-6">
-          {/* Top Sub-Header Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#141d30] text-xs">
             <div className="text-slate-400">
               Active Jurisdiction:{' '}
@@ -1583,9 +1595,8 @@ export default function NyayaLogicCleanApp() {
             </div>
           </div>
 
-          {/* Center Content Area */}
           <div className="space-y-6 my-auto">
-            {/* Citizen Query Bubble (Right Aligned with YOU Badge) */}
+            {/* Citizen Query Bubble */}
             <div className="flex items-center justify-end gap-3">
               <div className="bg-[#111a2e] border border-[#23314f] rounded-2xl px-5 py-3.5 max-w-xl shadow-lg">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
@@ -1607,7 +1618,6 @@ export default function NyayaLogicCleanApp() {
               </div>
 
               <div className="flex-1 bg-[#0b111e] border border-[#1c2841] rounded-2xl p-6 space-y-5 shadow-2xl">
-                {/* Card Top Title & Strict Statutory Shield Badge */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
@@ -1624,7 +1634,7 @@ export default function NyayaLogicCleanApp() {
                 </div>
 
                 {/* Subtle 3-Pill Role Toggle Inside the Finding Card */}
-                <div className="flex items-center gap-2 border-b border-[#182338] pb-3">
+                <div className="flex items-center gap-2 border-b border-[#182338] pb-3 flex-wrap">
                   {[
                     { id: 'shield', label: '1. Statutory Rule & Shield' },
                     { id: 'accused', label: '2. Accused Exemptions & Low Sentence' },
@@ -1644,10 +1654,8 @@ export default function NyayaLogicCleanApp() {
                   ))}
                 </div>
 
-                {/* VIEW 1: DEFAULT STATUTORY RULE & SHIELD (EXACT MATCH TO SCREENSHOT) */}
                 {findingViewMode === 'shield' && (
                   <>
-                    {/* Primary Statutory Rule Box */}
                     <div className="bg-[#0f172a] border border-[#1e2d4a] rounded-xl p-4 text-[14px] text-slate-200 leading-relaxed">
                       <strong className="text-amber-400 font-semibold">
                         Primary Statutory Rule:{' '}
@@ -1655,7 +1663,6 @@ export default function NyayaLogicCleanApp() {
                       {currentSection.primaryStatutoryRule}
                     </div>
 
-                    {/* 2 Side-by-Side Sub-Highlight Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {currentSection.subHighlights.map((sub, idx) => (
                         <div
@@ -1678,7 +1685,6 @@ export default function NyayaLogicCleanApp() {
                       ))}
                     </div>
 
-                    {/* Amber Special Protection Banner */}
                     <div className="bg-[#19150e] border border-amber-500/30 rounded-xl px-4 py-3 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 text-xs text-amber-200/90 leading-relaxed">
                         <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1694,7 +1700,6 @@ export default function NyayaLogicCleanApp() {
                   </>
                 )}
 
-                {/* VIEW 2: ACCUSED EXEMPTIONS & LOW SENTENCE PLAYBOOK */}
                 {findingViewMode === 'accused' && (
                   <div className="bg-[#0f172a] border border-emerald-500/30 rounded-xl p-4 space-y-3">
                     <div className="text-xs font-bold uppercase tracking-wider text-emerald-400">
@@ -1711,7 +1716,6 @@ export default function NyayaLogicCleanApp() {
                   </div>
                 )}
 
-                {/* VIEW 3: VICTIM ACTION & DOCUMENT CHECKLIST */}
                 {findingViewMode === 'victim' && (
                   <div className="bg-[#0f172a] border border-indigo-500/30 rounded-xl p-4 space-y-4">
                     <div className="space-y-2">
@@ -1754,7 +1758,6 @@ export default function NyayaLogicCleanApp() {
                   </div>
                 )}
 
-                {/* Card Bottom Remedy Row + Generate Legal Notice Button */}
                 <div className="pt-2 border-t border-[#162035] flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="text-slate-400 flex items-center gap-2">
                     <span className="text-emerald-400 font-bold">✓</span>
@@ -1780,7 +1783,6 @@ export default function NyayaLogicCleanApp() {
 
           {/* Bottom Docked Instant Scenarios + Search Input Bar */}
           <div className="pt-4 border-t border-[#141d30] space-y-3">
-            {/* Instant Scenarios Row */}
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mr-1">
                 INSTANT SCENARIOS:
@@ -1805,7 +1807,6 @@ export default function NyayaLogicCleanApp() {
               ))}
             </div>
 
-            {/* Search Input Box + Gold Ask Engine Button */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1829,7 +1830,6 @@ export default function NyayaLogicCleanApp() {
               </button>
             </form>
 
-            {/* Bottom Micro Status Line */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
               <span>
                 Supported Acts: BNS 2023, BNSS 2023, BSA 2023, Motor Vehicles Act 1988, RERA Sec 18, ITA 2025, CPA 2019 ({corpus.length} Indexed Provisions)
@@ -1853,11 +1853,8 @@ export default function NyayaLogicCleanApp() {
           </div>
         </section>
 
-        {/* -------------------------------------------------------------------
-            RIGHT COLUMN (5 COLS): ACTIVE STATUTORY PROVISIONS & INGREDIENTS
-           ------------------------------------------------------------------- */}
+        {/* RIGHT COLUMN (5 COLS): ACTIVE STATUTORY PROVISIONS & INGREDIENTS */}
         <aside className="lg:col-span-5 bg-[#080d18] p-6 space-y-5 flex flex-col">
-          {/* Right Header */}
           <div className="space-y-1.5 pb-3 border-b border-[#141d30]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200">
@@ -1873,7 +1870,6 @@ export default function NyayaLogicCleanApp() {
             </p>
           </div>
 
-          {/* Refine Statutory Ingredients Box */}
           <div className="bg-[#0c1322] border border-[#1a2640] rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-bold uppercase tracking-wider text-slate-300">
@@ -1921,7 +1917,6 @@ export default function NyayaLogicCleanApp() {
             </div>
           </div>
 
-          {/* Stacked Bare Act Provision Cards */}
           <div className="space-y-3.5 flex-1">
             {currentSection.provisions.map((prov, idx) => (
               <div
@@ -1951,7 +1946,7 @@ export default function NyayaLogicCleanApp() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border border-[#243454] rounded-2xl max-w-3xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#182338] pb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {[
                   { id: 'complaint', label: '📄 Printable Legal Notice / FIR' },
                   { id: 'bsa63', label: '🔐 WhatsApp/CCTV Proof Certificate (BSA Sec 63)' },
@@ -2356,7 +2351,6 @@ export default function NyayaLogicCleanApp() {
               </div>
             </div>
 
-            {/* VAULT TAB 1: TWO EASY WAYS TO ADD ALL YOUR DOWNLOADED LAW PDFS */}
             {vaultTab === 'uploader' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="bg-[#070b14] border border-amber-500/40 rounded-xl p-5 space-y-4">
@@ -2400,7 +2394,6 @@ export default function NyayaLogicCleanApp() {
                   )}
                 </div>
 
-                {/* Teach Bot a Custom Section */}
                 <div className="bg-[#070b14] border border-[#1c2841] rounded-xl p-5 space-y-3 text-xs">
                   <h3 className="text-sm font-bold text-white">+ Add Custom Law Section Card</h3>
                   <input
@@ -2459,7 +2452,6 @@ export default function NyayaLogicCleanApp() {
               </div>
             )}
 
-            {/* VAULT TAB 2: UNANSWERED QUERIES LOG */}
             {vaultTab === 'unanswered' && (
               <div className="space-y-4 text-xs">
                 <div className="flex justify-between items-center">
@@ -2507,7 +2499,6 @@ export default function NyayaLogicCleanApp() {
               </div>
             )}
 
-            {/* VAULT TAB 3: GLASS-BOX AI/ML/RAG MATH LAB */}
             {vaultTab === 'mathlab' && (
               <div className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2563,7 +2554,6 @@ export default function NyayaLogicCleanApp() {
               </div>
             )}
 
-            {/* VAULT TAB 4: TWO-WAY DYNAMIC CASE LEDGER */}
             {vaultTab === 'ledger' && (
               <div className="space-y-4 text-xs">
                 <div className="bg-[#070b14] p-4 rounded-xl border border-[#1c2841] space-y-3">
@@ -2699,7 +2689,7 @@ export default function NyayaLogicCleanApp() {
 `
 };
 
-console.log('Generating clean NyayaLogic India interface...');
+console.log('Applying hydration shield & clean NyayaLogic India layout...');
 
 for (const [relativePath, content] of Object.entries(files)) {
   const fullPath = path.join(process.cwd(), relativePath);
@@ -2708,4 +2698,4 @@ for (const [relativePath, content] of Object.entries(files)) {
   console.log('✔ Updated:', relativePath);
 }
 
-console.log('\\n✅ Clean UI generated! Created /raw-pdfs folder for your Bare Act PDFs.');
+console.log('\\n✅ Hydration fix applied! Run "npm run dev" and refresh http://localhost:3000');
