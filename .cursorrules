@@ -1,0 +1,6 @@
+# NyayaLogic India — Strict Project Rules
+- 0% generative AI / LLM API calls anywhere in runtime code.
+- 100% deterministic BM25, TF-IDF Cosine Similarity, Exact Section Boosting, and Rule-Based Playbooks.
+- Preserve the clean dark NyayaLogic 2-column UI in src/app/page.tsx and suppressHydrationWarning in src/app/layout.tsx.
+- Keep the Internal Owner Vault hidden behind the top-right lock icon (PIN: admin2026).
+- All Bare Act PDFs live in /raw-pdfs and compile into src/data/compiled-corpus.json via node scripts/compile-corpus.mjs.

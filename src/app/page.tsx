@@ -42,12 +42,73 @@ interface UnansweredLogEntry {
   count: number;
 }
 
+interface CompiledMatch {
+  item: {
+    id: string;
+    actName: string;
+    sourceFile: string;
+    sectionNumber: string;
+    rawNumber: string;
+    title: string;
+    domain: string;
+    bodyText: string;
+  };
+  bm25Score: number;
+  cosineScore: number;
+  exactMatch: boolean;
+  confidencePct: number;
+  matchedTerms: { term: string; termWeight: number }[];
+}
+
+const DEFAULT_UNANSWERED: UnansweredLogEntry[] = [
+  {
+    id: 'gap-1',
+    query: 'Drone flew over residential terrace without DGCA permission',
+    timestamp: '2026-11-12 18:20',
+    topMatchScore: 14.2,
+    reason: 'Low Confidence (<25%)',
+    count: 2
+  },
+  {
+    id: 'gap-2',
+    query: 'Crypto P2P bank account lien marked by cyber cell in another state',
+    timestamp: '2026-11-13 09:45',
+    topMatchScore: 21.8,
+    reason: 'User Marked Unresolved',
+    count: 4
+  }
+];
+
+const DEFAULT_CASES: LegalCaseRecord[] = [
+  {
+    id: 'case-demo-1',
+    tenant_key: 'demo123',
+    client_name: 'Ramesh Kumar (BNS 281 / 125 Motor Accident)',
+    case_domain: 'Road Accident & Traffic',
+    statutory_section: 'BNS Sec 281 & 125(b) + BNSS Sec 359 Compounding',
+    status: 'draft',
+    role_perspective: 'Accused / Defense',
+    conviction_or_win_score: 73.5,
+    items: [
+      { item_name: 'Medical & Grievous Hurt Compounding Settlement', unit_type: 'Statutory Penalty', qty: 1, rate: 35000, total_amount: 35000 }
+    ],
+    gross_liability: 35000,
+    paid_upfront_compounding: 15000,
+    remaining_exposure: 20000,
+    created_at: '2026-11-13T08:30:00.000Z',
+    notes: 'Compounding settlement under BNSS Sec 359.'
+  }
+];
+
 export default function NyayaLogicCleanApp() {
   const [tenantKey, setTenantKey] = useState<string>('demo123');
-  const [isGuestReadOnly, setIsGuestReadOnly] = useState<boolean>(false);
-
-  // Statutory Corpus State
   const [corpus, setCorpus] = useState<LawSection[]>(INITIAL_LAW_CORPUS);
+
+  // Permanent Compiled PDF Corpus State (Auto-loaded from /api/search)
+  const [compiledCount, setCompiledCount] = useState<number>(0);
+  const [compiledActsCount, setCompiledActsCount] = useState<number>(0);
+  const [pdfMatches, setPdfMatches] = useState<CompiledMatch[]>([]);
+  const [preferPdfFinding, setPreferPdfFinding] = useState<boolean>(false);
 
   // Active Query & Deterministic Retrieval State
   const [activeQuery, setActiveQuery] = useState<string>(
@@ -55,11 +116,8 @@ export default function NyayaLogicCleanApp() {
   );
   const [searchInput, setSearchInput] = useState<string>('');
   const [activeMatch, setActiveMatch] = useState<RetrievalMatch | null>(null);
-
-  // Subtle 3-Pill Toggle Inside the Finding Card
   const [findingViewMode, setFindingViewMode] = useState<'shield' | 'accused' | 'victim'>('shield');
 
-  // Right-Column "Refine Statutory Ingredients" Checkboxes
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({
     'ing-1': true,
     'ing-2': true,
@@ -67,12 +125,12 @@ export default function NyayaLogicCleanApp() {
   });
   const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
 
-  // Modals State (Kept Cleanly Out of Sight Until Clicked)
+  // Modals State
   const [showLegalAidModal, setShowLegalAidModal] = useState<boolean>(false);
   const [showNoticeModal, setShowNoticeModal] = useState<boolean>(false);
   const [showProvisionModal, setShowProvisionModal] = useState<boolean>(false);
 
-  // Legal Notice & BSA Sec 63(4) Certificate Form Inputs
+  // Legal Notice & BSA Sec 63(4) Form Inputs
   const [noticeTab, setNoticeTab] = useState<'complaint' | 'bsa63' | 'calculators'>('complaint');
   const [citizenName, setCitizenName] = useState<string>('Civinigunta Luhith Krishna');
   const [citizenCity, setCitizenCity] = useState<string>('Hyderabad / Bengaluru');
@@ -82,13 +140,13 @@ export default function NyayaLogicCleanApp() {
     'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
   );
 
-  // Statutory Calculator State (Inside Modal Tab 3)
+  // RERA Sec 18 Calculator State
   const [reraPrincipal, setReraPrincipal] = useState<number>(7500000);
   const [reraMonthsDelay, setReraMonthsDelay] = useState<number>(24);
-  const [reraSqft, setReraSqft] = useState<number>(1500);
-  const [reraMclrRate, setReraMclrRate] = useState<number>(8.85);
+  const [reraSqft] = useState<number>(1500);
+  const [reraMclrRate] = useState<number>(8.85);
 
-  // Sec 12 Free Govt Lawyer Eligibility State
+  // Sec 12 Free Govt Lawyer State
   const [legalAidCategory, setLegalAidCategory] = useState<string>('woman_or_child');
   const [annualIncomeInput, setAnnualIncomeInput] = useState<number>(240000);
   const [selectedStateCeiling, setSelectedStateCeiling] = useState<number>(300000);
@@ -100,52 +158,16 @@ export default function NyayaLogicCleanApp() {
   const [pinError, setPinError] = useState<string>('');
   const [vaultTab, setVaultTab] = useState<'unanswered' | 'uploader' | 'mathlab' | 'ledger'>('uploader');
 
-  // Unanswered Questions Log
-  const [unansweredLogs, setUnansweredLogs] = useState<UnansweredLogEntry[]>([
-    {
-      id: 'gap-1',
-      query: 'Drone flew over residential terrace without DGCA permission',
-      timestamp: '2026-11-12 18:20',
-      topMatchScore: 14.2,
-      reason: 'Low Confidence (<25%)',
-      count: 2
-    },
-    {
-      id: 'gap-2',
-      query: 'Crypto P2P bank account lien marked by cyber cell in another state',
-      timestamp: '2026-11-13 09:45',
-      topMatchScore: 21.8,
-      reason: 'User Marked Unresolved',
-      count: 4
-    }
-  ]);
+  // Persisted Owner Vault State
+  const [unansweredLogs, setUnansweredLogs] = useState<UnansweredLogEntry[]>(DEFAULT_UNANSWERED);
+  const [caseLedger, setCaseLedger] = useState<LegalCaseRecord[]>(DEFAULT_CASES);
+  const [vaultHydrated, setVaultHydrated] = useState<boolean>(false);
 
   // Glass-Box Math Sliders
   const [bm25K1, setBm25K1] = useState<number>(1.5);
   const [bm25B, setBm25B] = useState<number>(0.75);
 
-  // Two-Way Case Ledger State
-  const [caseLedger, setCaseLedger] = useState<LegalCaseRecord[]>([
-    {
-      id: 'case-demo-1',
-      tenant_key: 'demo123',
-      client_name: 'Ramesh Kumar (BNS 281 / 125 Motor Accident)',
-      case_domain: 'Road Accident & Traffic',
-      statutory_section: 'BNS Sec 281 & 125(b) + BNSS Sec 359 Compounding',
-      status: 'draft',
-      role_perspective: 'Accused / Defense',
-      conviction_or_win_score: 73.5,
-      items: [
-        { item_name: 'Medical & Grievous Hurt Compounding Settlement', unit_type: 'Statutory Penalty', qty: 1, rate: 35000, total_amount: 35000 }
-      ],
-      gross_liability: 35000,
-      paid_upfront_compounding: 15000,
-      remaining_exposure: 20000,
-      created_at: '2026-11-13T08:30:00.000Z',
-      notes: 'Compounding settlement under BNSS Sec 359.'
-    }
-  ]);
-
+  // Ledger & Uploader Inputs
   const [newClientName, setNewClientName] = useState<string>('');
   const [newStatutorySection, setNewStatutorySection] = useState<string>('ITA 2025 Sec 439 & 440');
   const [newUpfrontPaid, setNewUpfrontPaid] = useState<number>(0);
@@ -159,12 +181,21 @@ export default function NyayaLogicCleanApp() {
   const [newLawSummary, setNewLawSummary] = useState<string>('');
   const [newLawKeywords, setNewLawKeywords] = useState<string>('');
 
+  // Load localStorage persistence + initial compiled corpus search
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const k = params.get('key');
-    const mode = params.get('mode');
-    if (k) setTenantKey(k);
-    if (mode === 'guest') setIsGuestReadOnly(true);
+    const k = params.get('key') || 'demo123';
+    setTenantKey(k);
+
+    try {
+      const savedUnanswered = localStorage.getItem(`nyayalogic_unanswered_${k}`);
+      if (savedUnanswered) setUnansweredLogs(JSON.parse(savedUnanswered));
+      const savedLedger = localStorage.getItem(`nyayalogic_ledger_${k}`);
+      if (savedLedger) setCaseLedger(JSON.parse(savedLedger));
+    } catch {
+      // Ignore storage read errors
+    }
+    setVaultHydrated(true);
 
     executeDeterministicQuery(
       'Can traffic police snatch my bike keys or enter my home without a warrant?',
@@ -173,11 +204,36 @@ export default function NyayaLogicCleanApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!vaultHydrated) return;
+    try {
+      localStorage.setItem(`nyayalogic_unanswered_${tenantKey}`, JSON.stringify(unansweredLogs));
+      localStorage.setItem(`nyayalogic_ledger_${tenantKey}`, JSON.stringify(caseLedger));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [unansweredLogs, caseLedger, tenantKey, vaultHydrated]);
+
+  // Re-run compiled PDF search when BM25 sliders change inside Math Lab
+  useEffect(() => {
+    if (!activeQuery) return;
+    fetch(`/api/search?q=${encodeURIComponent(activeQuery)}&k1=${bm25K1}&b=${bm25B}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success) {
+          setCompiledCount(data.totalCompiled || 0);
+          setCompiledActsCount(data.actsCount || 0);
+          setPdfMatches(data.matches || []);
+        }
+      })
+      .catch(() => {});
+  }, [bm25K1, bm25B, activeQuery]);
+
   const liveRag = useMemo(() => {
     return retrieveLawSections(activeQuery, corpus, bm25K1, bm25B);
   }, [activeQuery, corpus, bm25K1, bm25B]);
 
-  const executeDeterministicQuery = (rawQuery: string, isInitial: boolean = false) => {
+  const executeDeterministicQuery = async (rawQuery: string, isInitial: boolean = false) => {
     const q = rawQuery.trim();
     if (!q) return;
 
@@ -185,19 +241,43 @@ export default function NyayaLogicCleanApp() {
     setFindingViewMode('shield');
 
     const res = retrieveLawSections(q, corpus, bm25K1, bm25B);
-    const top = res.matches[0];
+    const topCurated = res.matches[0];
 
     if (res.tokenization.extractedNumbers.rupeeAmount) {
       setClaimAmountInput(res.tokenization.extractedNumbers.rupeeAmount);
     }
 
-    if (!top || top.combinedConfidencePct < 25) {
-      if (!isInitial) {
-        logUnansweredQuery(q, top ? top.combinedConfidencePct : 0, 'Low Confidence (<25%)');
+    let fetchedPdfMatches: CompiledMatch[] = [];
+    try {
+      const apiRes = await fetch(`/api/search?q=${encodeURIComponent(q)}&k1=${bm25K1}&b=${bm25B}`);
+      const data = await apiRes.json();
+      if (data.success) {
+        setCompiledCount(data.totalCompiled || 0);
+        setCompiledActsCount(data.actsCount || 0);
+        fetchedPdfMatches = data.matches || [];
+        setPdfMatches(fetchedPdfMatches);
       }
+    } catch {
+      // Fallback safely to curated corpus
     }
 
-    const chosen = top && top.combinedConfidencePct >= 25 ? top : res.matches[0];
+    const topPdf = fetchedPdfMatches[0];
+    const curatedScore = topCurated ? topCurated.combinedConfidencePct : 0;
+    const pdfScore = topPdf ? topPdf.confidencePct : 0;
+
+    // Prefer verbatim PDF section if user asked an exact section/article OR curated score is weak
+    const shouldUsePdfPrimary =
+      !!topPdf &&
+      !isInitial &&
+      ((topPdf.exactMatch && curatedScore < 82) || (curatedScore < 45 && pdfScore >= 35));
+
+    setPreferPdfFinding(shouldUsePdfPrimary);
+
+    if (curatedScore < 25 && pdfScore < 25 && !isInitial) {
+      logUnansweredQuery(q, Math.max(curatedScore, pdfScore), 'Low Confidence (<25%)');
+    }
+
+    const chosen = topCurated || res.matches[0];
     setActiveMatch(chosen);
 
     if (chosen?.section.ingredients) {
@@ -226,7 +306,7 @@ export default function NyayaLogicCleanApp() {
         {
           id: `gap-${Date.now()}`,
           query: queryText,
-          timestamp: '2026-11-13 17:30',
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
           topMatchScore: score,
           reason,
           count: 1
@@ -236,7 +316,53 @@ export default function NyayaLogicCleanApp() {
     });
   };
 
-  const currentSection = activeMatch?.section || INITIAL_LAW_CORPUS[0];
+  // Dynamically build the active section (either curated playbook OR top exact Bare Act PDF match)
+  const currentSection: LawSection = useMemo(() => {
+    const base = activeMatch?.section || INITIAL_LAW_CORPUS[0];
+    const topPdf = pdfMatches[0];
+    if (preferPdfFinding && topPdf) {
+      return {
+        ...base,
+        activeJurisdictionLabel: `${topPdf.item.actName} (Compiled Official Bare Act PDF)`,
+        actName: topPdf.item.actName,
+        sectionNumber: topPdf.item.sectionNumber,
+        title: `${topPdf.item.sectionNumber}: ${topPdf.item.title}`,
+        shieldBadgeLabel: topPdf.exactMatch ? 'Exact Bare Act Match' : 'Verbatim PDF Provision',
+        primaryStatutoryRule: topPdf.item.bodyText,
+        subHighlights: [
+          {
+            iconType: 'file',
+            title: `Source Statute: ${topPdf.item.actName}`,
+            description: `Extracted verbatim from ${topPdf.item.sourceFile} (${topPdf.item.sectionNumber}). Deterministic BM25 score: ${topPdf.bm25Score}.`
+          },
+          {
+            iconType: 'shield',
+            title: 'Evidentiary & Enforcement Protocol',
+            description: 'Preserve documentary records and attach a BSA Section 63(4) Part A & Part B Certificate for electronic proof (WhatsApp/CCTV/Email).'
+          }
+        ],
+        specialProtectionBanner:
+          'Special Protection: Eligible citizens (including all women, children, SC/ST & income-eligible applicants) qualify for a 100% Free Government Lawyer under Section 12 LSAA (15100).',
+        remedyFooterText: `Remedy: Cite ${topPdf.item.sectionNumber} of ${topPdf.item.actName} before the competent forum or DLSA (15100).`
+      };
+    }
+    return base;
+  }, [activeMatch, pdfMatches, preferPdfFinding]);
+
+  // Merge curated provisions with top matched verbatim Bare Act PDF excerpts in the right sidebar
+  const mergedRightProvisions = useMemo(() => {
+    const pdfCards = pdfMatches.slice(0, 3).map((pm) => ({
+      actHeader: `${pm.item.actName.toUpperCase()} (PDF BARE ACT)`,
+      badge: (pm.exactMatch ? 'Binding' : 'Shield') as 'Binding' | 'Shield' | 'Remedy' | 'Protective',
+      sectionTitle: `${pm.item.sectionNumber} — ${pm.item.title.slice(0, 58)}`,
+      bodyText: pm.item.bodyText.slice(0, 260) + (pm.item.bodyText.length > 260 ? '...' : '')
+    }));
+
+    if (preferPdfFinding) {
+      return [...pdfCards, ...currentSection.provisions.slice(0, 2)];
+    }
+    return [...currentSection.provisions.slice(0, 3), ...pdfCards.slice(0, 2)];
+  }, [currentSection, pdfMatches, preferPdfFinding]);
 
   const ingredientMatchPct = useMemo(() => {
     const baseScore = 18.5;
@@ -272,29 +398,19 @@ export default function NyayaLogicCleanApp() {
   };
 
   const handleScanLocalRawPdfsFolder = async () => {
-    setPdfUploadStatus('Scanning C:\Users\...\legal-chatbot\raw-pdfs folder...');
+    setPdfUploadStatus('Running unpdf compiler on /raw-pdfs (this takes ~5–15 seconds)...');
     try {
       const res = await fetch('/api/scan-pdfs');
       const data = await res.json();
-      if (!data.success || data.count === 0) {
-        setPdfUploadStatus(
-          `Found 0 PDFs in ${data.folderPath || '/raw-pdfs'}. Copy-paste your downloaded PDFs into the "raw-pdfs" folder or use the Choose Files button below!`
-        );
+      if (!data.success) {
+        setPdfUploadStatus(`Error scanning folder: ${data.error}`);
         return;
       }
-      let currentCorpus = [...corpus];
-      let added = 0;
-      let dupes = 0;
-      data.files.forEach((f: { fileName: string; sampleText: string }) => {
-        const parsed = parseBareActTextIntoSections(f.sampleText, f.fileName, currentCorpus);
-        currentCorpus = [...currentCorpus, ...parsed.newSections];
-        added += parsed.newSections.length;
-        dupes += parsed.skippedDuplicates;
-      });
-      setCorpus(currentCorpus);
+      setCompiledCount(data.totalCompiled || 0);
       setPdfUploadStatus(
-        `✅ Auto-indexed ${added} statutory sections from ${data.count} PDF file(s) inside /raw-pdfs! (Skipped ${dupes} duplicates).`
+        `✅ Permanently compiled ${data.totalCompiled} unique statutory sections across ${data.pdfCount} PDFs into src/data/compiled-corpus.json! They now auto-load on every refresh.`
       );
+      executeDeterministicQuery(activeQuery, false);
     } catch (e) {
       setPdfUploadStatus(`Error scanning folder: ${String(e)}`);
     }
@@ -329,7 +445,7 @@ export default function NyayaLogicCleanApp() {
 
     setCorpus(currentCorpus);
     setPdfUploadStatus(
-      `✅ Indexed ${added} statutory sections across ${fileList.length} PDFs! (Skipped ${dupes} duplicate sections).`
+      `✅ Indexed ${added} temporary session sections across ${fileList.length} PDFs (Skipped ${dupes} duplicates). For permanent unpdf compilation, place PDFs in /raw-pdfs and click Scan.`
     );
   };
 
@@ -339,11 +455,11 @@ export default function NyayaLogicCleanApp() {
     ((reraPrincipal * (reraEffectiveRate / 100) * (reraMonthsDelay * 30.416)) / 365).toFixed(0)
   );
 
+  const totalIndexedDisplay = corpus.length + compiledCount;
+
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans selection:bg-amber-500/30">
-      {/* =====================================================================
-          1. CLEAN TOP HEADER BAR (EXACT MATCH TO REFERENCE SCREENSHOT)
-         ===================================================================== */}
+      {/* 1. CLEAN TOP HEADER BAR */}
       <header className="border-b border-[#161f33] bg-[#090e1a] px-6 py-3.5">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -392,11 +508,9 @@ export default function NyayaLogicCleanApp() {
         </div>
       </header>
 
-      {/* =====================================================================
-          2. MAIN 2-COLUMN WORKSPACE (LEFT FINDING + RIGHT STATUTORY PROVISIONS)
-         ===================================================================== */}
+      {/* 2. MAIN 2-COLUMN WORKSPACE */}
       <main className="max-w-[1440px] mx-auto w-full flex-1 grid grid-cols-1 lg:grid-cols-12">
-        {/* LEFT COLUMN (7 COLS): CITIZEN QUERY + STATUTORY DETERMINISTIC FINDING */}
+        {/* LEFT COLUMN (7 COLS) */}
         <section className="lg:col-span-7 border-r border-[#161f33] flex flex-col justify-between p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#141d30] text-xs">
             <div className="text-slate-400">
@@ -412,7 +526,6 @@ export default function NyayaLogicCleanApp() {
           </div>
 
           <div className="space-y-6 my-auto">
-            {/* Citizen Query Bubble */}
             <div className="flex items-center justify-end gap-3">
               <div className="bg-[#111a2e] border border-[#23314f] rounded-2xl px-5 py-3.5 max-w-xl shadow-lg">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
@@ -427,7 +540,6 @@ export default function NyayaLogicCleanApp() {
               </div>
             </div>
 
-            {/* Statutory Deterministic Finding Main Card */}
             <div className="flex items-start gap-3.5">
               <div className="w-8 h-8 rounded-lg bg-[#1a1710] border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-1">
                 <Scale className="w-4 h-4" />
@@ -449,7 +561,6 @@ export default function NyayaLogicCleanApp() {
                   </span>
                 </div>
 
-                {/* Subtle 3-Pill Role Toggle Inside the Finding Card */}
                 <div className="flex items-center gap-2 border-b border-[#182338] pb-3 flex-wrap">
                   {[
                     { id: 'shield', label: '1. Statutory Rule & Shield' },
@@ -580,24 +691,21 @@ export default function NyayaLogicCleanApp() {
                     <span>{currentSection.remedyFooterText}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setNoticeTab('complaint');
-                        setShowNoticeModal(true);
-                      }}
-                      className="px-4 py-2 rounded-lg bg-[#151f33] hover:bg-[#1e2c47] text-slate-100 border border-[#293a5c] font-semibold flex items-center gap-2 transition"
-                    >
-                      <span>Generate Legal Notice</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => {
+                      setNoticeTab('complaint');
+                      setShowNoticeModal(true);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#151f33] hover:bg-[#1e2c47] text-slate-100 border border-[#293a5c] font-semibold flex items-center gap-2 transition"
+                  >
+                    <span>Generate Legal Notice</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Bottom Docked Instant Scenarios + Search Input Bar */}
           <div className="pt-4 border-t border-[#141d30] space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mr-1">
@@ -609,8 +717,8 @@ export default function NyayaLogicCleanApp() {
                 { label: 'Delayed e-FIR Refusal', icon: '📄', q: 'Police station refused to register my FIR or I filed an online e-FIR — what is the 3-day rule?' },
                 { label: 'Hit & Run Punishment', icon: '🚗', q: 'A speeding car hit a biker causing a leg fracture and ran away without calling police' },
                 { label: 'Amazon No Refund', icon: '🛒', q: 'My order of 18500 rupees was cancelled on Amazon 14 days ago with no refund' },
-                { label: 'Land Kabza & RERA', icon: '🧱', q: 'Neighbor broke the lock and occupied my plot (kabza) 3 months ago' },
-                { label: 'UPI Fraud & Tax Immunity', icon: '💸', q: 'Money stolen from my bank account via UPI scam 2 days ago OR Income Tax Sec 440 immunity' }
+                { label: 'Article 21A Education', icon: '📜', q: 'Article 21A Right to education Constitution of India' },
+                { label: 'Section 138 Cheque', icon: '💸', q: 'Section 138 Negotiable Instruments cheque bounce dishonour' }
               ].map((item, idx) => (
                 <button
                   key={idx}
@@ -634,7 +742,7 @@ export default function NyayaLogicCleanApp() {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Ask your legal question in English or Hinglish (e.g. kabza, chalan, bina warrant entry)..."
+                placeholder="Ask in English, Hinglish, or any exact Section/Article (e.g. Article 21, Section 138, kabza)..."
                 className="flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none"
               />
               <button
@@ -648,13 +756,13 @@ export default function NyayaLogicCleanApp() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
               <span>
-                Supported Acts: BNS 2023, BNSS 2023, BSA 2023, Motor Vehicles Act 1988, RERA Sec 18, ITA 2025, CPA 2019 ({corpus.length} Indexed Provisions)
+                {totalIndexedDisplay.toLocaleString('en-IN')} Indexed Statutory Provisions across {compiledActsCount || 15}+ Indian Bare Acts (Auto-Loaded)
               </span>
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => {
                     logUnansweredQuery(activeQuery, activeMatch?.combinedConfidencePct || 0, 'User Marked Unresolved');
-                    alert('Logged to Internal Owner Vault for corpus expansion.');
+                    alert('Logged to Internal Owner Vault (saved persistently).');
                   }}
                   className="text-slate-400 hover:text-amber-400 underline"
                 >
@@ -734,7 +842,7 @@ export default function NyayaLogicCleanApp() {
           </div>
 
           <div className="space-y-3.5 flex-1">
-            {currentSection.provisions.map((prov, idx) => (
+            {mergedRightProvisions.map((prov, idx) => (
               <div
                 key={idx}
                 className="bg-[#0c1322] border border-[#1a2640] rounded-xl p-4 space-y-1.5 hover:border-[#293b61] transition"
@@ -755,9 +863,7 @@ export default function NyayaLogicCleanApp() {
         </aside>
       </main>
 
-      {/* =====================================================================
-          MODAL 1: GENERATE LEGAL NOTICE, BSA 63(4) CERTIFICATE & CALCULATORS
-         ===================================================================== */}
+      {/* MODAL 1: GENERATE LEGAL NOTICE, BSA 63(4) & CALCULATORS */}
       {showNoticeModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border border-[#243454] rounded-2xl max-w-3xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
@@ -766,7 +872,7 @@ export default function NyayaLogicCleanApp() {
                 {[
                   { id: 'complaint', label: '📄 Printable Legal Notice / FIR' },
                   { id: 'bsa63', label: '🔐 WhatsApp/CCTV Proof Certificate (BSA Sec 63)' },
-                  { id: 'calculators', label: '🧮 RERA Sec 18 / Tax Immunity Calculators' }
+                  { id: 'calculators', label: '🧮 RERA Sec 18 Calculator' }
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -781,10 +887,7 @@ export default function NyayaLogicCleanApp() {
                   </button>
                 ))}
               </div>
-              <button
-                onClick={() => setShowNoticeModal(false)}
-                className="text-xs text-slate-400 hover:text-white"
-              >
+              <button onClick={() => setShowNoticeModal(false)} className="text-xs text-slate-400 hover:text-white">
                 Close ✕
               </button>
             </div>
@@ -794,70 +897,38 @@ export default function NyayaLogicCleanApp() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <label className="text-slate-400 block mb-1">Your Full Name</label>
-                    <input
-                      type="text"
-                      value={citizenName}
-                      onChange={(e) => setCitizenName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white"
-                    />
+                    <input type="text" value={citizenName} onChange={(e) => setCitizenName(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white" />
                   </div>
                   <div>
                     <label className="text-slate-400 block mb-1">City / Police Station</label>
-                    <input
-                      type="text"
-                      value={citizenCity}
-                      onChange={(e) => setCitizenCity(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white"
-                    />
+                    <input type="text" value={citizenCity} onChange={(e) => setCitizenCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white" />
                   </div>
                   <div>
                     <label className="text-slate-400 block mb-1">Claim / Loss Amount (₹)</label>
-                    <input
-                      type="number"
-                      value={claimAmountInput}
-                      onChange={(e) => setClaimAmountInput(Number(e.target.value) || 0)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white"
-                    />
+                    <input type="number" value={claimAmountInput} onChange={(e) => setClaimAmountInput(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white" />
                   </div>
                 </div>
 
                 <div className="bg-white text-slate-900 p-5 rounded-xl text-xs space-y-3 font-serif leading-relaxed">
-                  <div className="text-center font-bold border-b pb-2">
-                    STATUTORY LEGAL NOTICE / FORMAL POLICE REPRESENTATION
-                  </div>
-                  <p>
-                    <strong>From:</strong> {citizenName}, Resident of {citizenCity}
-                  </p>
-                  <p>
-                    <strong>Statutory Provision Invoked:</strong> {currentSection.sectionNumber} ({currentSection.actName})
-                  </p>
-                  <p>
-                    <strong>Statement of Facts:</strong> {activeQuery}
-                  </p>
-                  <p>
-                    <strong>Statutory Demand &amp; Relief:</strong> {currentSection.primaryStatutoryRule} (Involving ₹{claimAmountInput.toLocaleString('en-IN')}). If registered as an electronic FIR (e-FIR) under Section 173 BNSS, the informant undertakes to physically sign within 3 days.
-                  </p>
-                  <p className="pt-3">
-                    <strong>Signature:</strong> ___________________________ ({citizenName})
-                  </p>
+                  <div className="text-center font-bold border-b pb-2">STATUTORY LEGAL NOTICE / FORMAL POLICE REPRESENTATION</div>
+                  <p><strong>From:</strong> {citizenName}, Resident of {citizenCity}</p>
+                  <p><strong>Statutory Provision Invoked:</strong> {currentSection.sectionNumber} ({currentSection.actName})</p>
+                  <p><strong>Statement of Facts:</strong> {activeQuery}</p>
+                  <p><strong>Statutory Demand &amp; Relief:</strong> {currentSection.primaryStatutoryRule} (Involving ₹{claimAmountInput.toLocaleString('en-IN')}). If registered as an electronic FIR (e-FIR) under Section 173 BNSS, the informant undertakes to physically sign within 3 days.</p>
+                  <p className="pt-3"><strong>Signature:</strong> ___________________________ ({citizenName})</p>
                 </div>
 
                 <div className="flex justify-end gap-2">
                   <button
                     onClick={() => {
-                      const text = encodeURIComponent(
-                        `*Indian Legal Shield Card*\n*Law:* ${currentSection.sectionNumber}\n*Rule:* ${currentSection.title}\n*Helpline:* ${currentSection.officialHelpline.phone}`
-                      );
+                      const text = encodeURIComponent(`*Indian Legal Shield Card*\n*Law:* ${currentSection.sectionNumber}\n*Rule:* ${currentSection.title}\n*Helpline:* ${currentSection.officialHelpline.phone}`);
                       window.open(`https://wa.me/?text=${text}`, '_blank');
                     }}
                     className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1.5"
                   >
                     <Share2 className="w-3.5 h-3.5" /> Share on WhatsApp
                   </button>
-                  <button
-                    onClick={() => window.print()}
-                    className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5"
-                  >
+                  <button onClick={() => window.print()} className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5">
                     <Printer className="w-3.5 h-3.5" /> Print / Save PDF
                   </button>
                 </div>
@@ -869,41 +940,20 @@ export default function NyayaLogicCleanApp() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="text-slate-400 block mb-1">Device Model (Part A — Custodian)</label>
-                    <input
-                      type="text"
-                      value={deviceModel}
-                      onChange={(e) => setDeviceModel(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white"
-                    />
+                    <input type="text" value={deviceModel} onChange={(e) => setDeviceModel(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white" />
                   </div>
                   <div>
                     <label className="text-slate-400 block mb-1">SHA-256 Hash Value (Part B — Verifier)</label>
-                    <input
-                      type="text"
-                      value={hashValueInput}
-                      onChange={(e) => setHashValueInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white font-mono"
-                    />
+                    <input type="text" value={hashValueInput} onChange={(e) => setHashValueInput(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-white font-mono" />
                   </div>
                 </div>
-
                 <div className="bg-white text-slate-900 p-5 rounded-xl text-xs space-y-3 font-serif leading-relaxed">
-                  <div className="text-center font-bold border-b pb-2">
-                    CERTIFICATE UNDER SECTION 63(4)(c) OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023
-                  </div>
-                  <p>
-                    <strong>PART A (Filled by Party in Lawful Control of Device):</strong> I, <strong>{citizenName}</strong>, affirm that the electronic record (WhatsApp chat / CCTV / Dashcam video / Bank statement) was produced by <strong>{deviceModel}</strong> in ordinary-course operation without tampering.
-                  </p>
-                  <p>
-                    <strong>PART B (Cryptographic Hash Verification):</strong> SHA-256 Hash Value: <code className="text-[10px]">{hashValueInput}</code>
-                  </p>
+                  <div className="text-center font-bold border-b pb-2">CERTIFICATE UNDER SECTION 63(4)(c) OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023</div>
+                  <p><strong>PART A:</strong> I, <strong>{citizenName}</strong>, affirm that the electronic record (WhatsApp chat / CCTV / Dashcam / Bank statement) was produced by <strong>{deviceModel}</strong> in ordinary-course operation without tampering.</p>
+                  <p><strong>PART B:</strong> SHA-256 Hash Value: <code className="text-[10px]">{hashValueInput}</code></p>
                 </div>
-
                 <div className="flex justify-end">
-                  <button
-                    onClick={() => window.print()}
-                    className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5"
-                  >
+                  <button onClick={() => window.print()} className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5">
                     <Printer className="w-3.5 h-3.5" /> Print BSA Sec 63(4) Certificate
                   </button>
                 </div>
@@ -914,29 +964,15 @@ export default function NyayaLogicCleanApp() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#070b14] p-4 rounded-xl border border-[#1c2841] text-xs">
                 <div>
                   <label className="text-slate-400 block mb-1">Flat Principal Paid (₹)</label>
-                  <input
-                    type="number"
-                    value={reraPrincipal}
-                    onChange={(e) => setReraPrincipal(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
+                  <input type="number" value={reraPrincipal} onChange={(e) => setReraPrincipal(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
                 </div>
                 <div>
                   <label className="text-slate-400 block mb-1">Months Delayed (No OC)</label>
-                  <input
-                    type="number"
-                    value={reraMonthsDelay}
-                    onChange={(e) => setReraMonthsDelay(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
+                  <input type="number" value={reraMonthsDelay} onChange={(e) => setReraMonthsDelay(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
                 </div>
                 <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-3">
-                  <div className="text-slate-400">
-                    Builder ₹5/sq.ft Offer: <span className="text-rose-400">₹{reraBuilderOfferTotal.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="text-sm font-bold text-emerald-400 mt-1">
-                    RERA Sec 18 ({reraEffectiveRate}%): ₹{reraStatutoryInterest.toLocaleString('en-IN')}
-                  </div>
+                  <div className="text-slate-400">Builder ₹5/sq.ft Offer: <span className="text-rose-400">₹{reraBuilderOfferTotal.toLocaleString('en-IN')}</span></div>
+                  <div className="text-sm font-bold text-emerald-400 mt-1">RERA Sec 18 ({reraEffectiveRate}%): ₹{reraStatutoryInterest.toLocaleString('en-IN')}</div>
                 </div>
               </div>
             )}
@@ -944,34 +980,21 @@ export default function NyayaLogicCleanApp() {
         </div>
       )}
 
-      {/* =====================================================================
-          MODAL 2: VIEW FULL PROVISION & OLD-TO-NEW LAW CROSS-MAPPER
-         ===================================================================== */}
+      {/* MODAL 2: VIEW FULL PROVISION & OLD-TO-NEW CROSS-MAPPER */}
       {showProvisionModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border border-[#243454] rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#182338] pb-3">
-              <h3 className="text-base font-bold text-white">
-                Verbatim Statutory Provision &amp; Legacy-to-2026 Law Cross-Mapper
-              </h3>
-              <button
-                onClick={() => setShowProvisionModal(false)}
-                className="text-xs text-slate-400 hover:text-white"
-              >
-                Close ✕
-              </button>
+              <h3 className="text-base font-bold text-white">Verbatim Statutory Provision &amp; Legacy-to-2026 Law Cross-Mapper</h3>
+              <button onClick={() => setShowProvisionModal(false)} className="text-xs text-slate-400 hover:text-white">Close ✕</button>
             </div>
-
             <div className="p-4 rounded-xl bg-[#070b14] border border-amber-500/30 space-y-2 text-xs">
               <div className="text-amber-400 font-bold">{currentSection.actName} — {currentSection.sectionNumber}</div>
               <p className="text-slate-200 leading-relaxed">{currentSection.primaryStatutoryRule}</p>
               <p className="text-emerald-300 font-medium">{currentSection.specialProtectionBanner}</p>
             </div>
-
             <div className="space-y-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Old Law (IPC / CrPC / IEA / ITA-1961) → New 2026 Law Equivalency Table
-              </div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Old Law (IPC / CrPC / IEA / ITA-1961) → New 2026 Law Equivalency Table</div>
               <div className="grid grid-cols-1 gap-2">
                 {LEGACY_TO_MODERN_MAP.map((m, i) => (
                   <div key={i} className="p-3 rounded-lg bg-[#070b14] border border-[#1a2640] text-xs flex flex-col gap-1">
@@ -989,33 +1012,17 @@ export default function NyayaLogicCleanApp() {
         </div>
       )}
 
-      {/* =====================================================================
-          MODAL 3: 10-SECOND FREE GOVT LAWYER CHECK (SECTION 12 LSAA)
-         ===================================================================== */}
+      {/* MODAL 3: FREE GOVT LAWYER CHECK */}
       {showLegalAidModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border border-[#243454] rounded-2xl max-w-xl w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#182338] pb-3">
-              <h3 className="text-base font-bold text-white">
-                Section 12 Free Government Lawyer Check (NALSA 15100)
-              </h3>
-              <button
-                onClick={() => setShowLegalAidModal(false)}
-                className="text-xs text-slate-400 hover:text-white"
-              >
-                Close ✕
-              </button>
+              <h3 className="text-base font-bold text-white">Section 12 Free Government Lawyer Check (NALSA 15100)</h3>
+              <button onClick={() => setShowLegalAidModal(false)} className="text-xs text-slate-400 hover:text-white">Close ✕</button>
             </div>
-
             <div className="space-y-3 text-xs">
-              <label className="text-slate-300 block font-semibold">
-                Select Category under Section 12 of the Legal Services Authorities Act, 1987:
-              </label>
-              <select
-                value={legalAidCategory}
-                onChange={(e) => setLegalAidCategory(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-lg bg-[#070b14] border border-[#243454] text-white"
-              >
+              <label className="text-slate-300 block font-semibold">Select Category under Section 12 of the Legal Services Authorities Act, 1987:</label>
+              <select value={legalAidCategory} onChange={(e) => setLegalAidCategory(e.target.value)} className="w-full px-3 py-2.5 rounded-lg bg-[#070b14] border border-[#243454] text-white">
                 <option value="woman_or_child">Woman or Child below 18 years (Sec 12(c) — Any Income)</option>
                 <option value="sc_st">Member of Scheduled Caste (SC) or Scheduled Tribe (ST) (Sec 12(a))</option>
                 <option value="pwd">Person with Disability (Sec 12(d))</option>
@@ -1028,20 +1035,11 @@ export default function NyayaLogicCleanApp() {
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div>
                     <label className="text-slate-400 block mb-1">Your Annual Income (₹)</label>
-                    <input
-                      type="number"
-                      value={annualIncomeInput}
-                      onChange={(e) => setAnnualIncomeInput(Number(e.target.value) || 0)}
-                      className="w-full px-3 py-2 rounded bg-[#070b14] border border-[#243454] text-white"
-                    />
+                    <input type="number" value={annualIncomeInput} onChange={(e) => setAnnualIncomeInput(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded bg-[#070b14] border border-[#243454] text-white" />
                   </div>
                   <div>
                     <label className="text-slate-400 block mb-1">State / Court Limit</label>
-                    <select
-                      value={selectedStateCeiling}
-                      onChange={(e) => setSelectedStateCeiling(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded bg-[#070b14] border border-[#243454] text-white"
-                    >
+                    <select value={selectedStateCeiling} onChange={(e) => setSelectedStateCeiling(Number(e.target.value))} className="w-full px-3 py-2 rounded bg-[#070b14] border border-[#243454] text-white">
                       <option value={500000}>Supreme Court (₹5,00,000)</option>
                       <option value={300000}>Telangana, Karnataka HC, TN, Maharashtra (₹3,00,000)</option>
                       <option value={200000}>Uttar Pradesh (₹2,00,000)</option>
@@ -1054,17 +1052,11 @@ export default function NyayaLogicCleanApp() {
               <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/30 space-y-1.5">
                 {legalAidCategory !== 'general_male' || annualIncomeInput <= selectedStateCeiling ? (
                   <>
-                    <div className="text-sm font-bold text-emerald-400">
-                      ✅ 100% Eligible for a Free Government Lawyer &amp; ₹0 Court Fees!
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      Under Section 12 LSAA, DLSA / LADCS covers 100% of advocate fees, court fees, and process charges. Call <strong>15100</strong> or Tele-Law at <strong>1800-11-9696</strong>.
-                    </p>
+                    <div className="text-sm font-bold text-emerald-400">✅ 100% Eligible for a Free Government Lawyer &amp; ₹0 Court Fees!</div>
+                    <p className="text-slate-300 leading-relaxed">Under Section 12 LSAA, DLSA / LADCS covers 100% of advocate fees, court fees, and process charges. Call <strong>15100</strong> or Tele-Law at <strong>1800-11-9696</strong>.</p>
                   </>
                 ) : (
-                  <div className="text-amber-300 font-semibold">
-                    Above state ceiling for General Category—use National Lok Adalat or Consumer Court (₹0 fee up to ₹5 Lakh).
-                  </div>
+                  <div className="text-amber-300 font-semibold">Above state ceiling for General Category—use National Lok Adalat or Consumer Court (₹0 fee up to ₹5 Lakh).</div>
                 )}
               </div>
             </div>
@@ -1072,37 +1064,18 @@ export default function NyayaLogicCleanApp() {
         </div>
       )}
 
-      {/* =====================================================================
-          MODAL 4: MASTER PIN PROMPT (PIN: admin2026)
-         ===================================================================== */}
+      {/* MODAL 4: MASTER PIN PROMPT */}
       {showPinModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border border-[#243454] rounded-2xl max-w-sm w-full p-6 space-y-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-amber-400" />
-              Unlock Internal Owner Vault
+              <Lock className="w-4 h-4 text-amber-400" /> Unlock Internal Owner Vault
             </h3>
-            <p className="text-xs text-slate-400">
-              Enter your Master PIN (<code className="text-amber-300">admin2026</code>) to upload your Bare Act PDFs, check Unanswered Queries, or inspect the Glass-Box Math Lab.
-            </p>
-            <input
-              type="password"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Enter PIN (admin2026)..."
-              className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-xs text-white"
-            />
+            <p className="text-xs text-slate-400">Enter your Master PIN (<code className="text-amber-300">admin2026</code>) to manage compiled Bare Act PDFs, persistent Unanswered Queries, or inspect the Glass-Box Math Lab.</p>
+            <input type="password" value={pinInput} onChange={(e) => setPinInput(e.target.value)} placeholder="Enter PIN (admin2026)..." className="w-full px-3 py-2 rounded-lg bg-[#070b14] border border-[#243454] text-xs text-white" />
             {pinError && <p className="text-xs text-rose-400">{pinError}</p>}
             <div className="flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setShowPinModal(false);
-                  setPinError('');
-                }}
-                className="px-3 py-1.5 text-xs text-slate-400"
-              >
-                Cancel
-              </button>
+              <button onClick={() => { setShowPinModal(false); setPinError(''); }} className="px-3 py-1.5 text-xs text-slate-400">Cancel</button>
               <button
                 onClick={() => {
                   if (pinInput === 'admin2026') {
@@ -1123,47 +1096,29 @@ export default function NyayaLogicCleanApp() {
         </div>
       )}
 
-      {/* =====================================================================
-          MODAL 5: PRIVATE INTERNAL OWNER VAULT OVERLAY (CLEANLY SEPARATED)
-         ===================================================================== */}
+      {/* MODAL 5: INTERNAL OWNER VAULT */}
       {isVaultOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0b111e] border-2 border-amber-500/40 rounded-2xl max-w-5xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#182338] pb-4">
               <div>
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Unlock className="w-4 h-4 text-amber-400" />
-                  Internal Owner Vault (Hidden from Public Visitors)
+                  <Unlock className="w-4 h-4 text-amber-400" /> Internal Owner Vault (Persisted in LocalStorage &amp; Compiled JSON)
                 </h2>
-                <p className="text-xs text-slate-400">
-                  Load all your Bare Act PDFs • View Unanswered Queries • Glass-Box BM25/Cosine Math Lab • Two-Way Case Ledger
-                </p>
+                <p className="text-xs text-slate-400">Compiled Bare Act Sections: {compiledCount.toLocaleString('en-IN')} • Curated Playbooks: {corpus.length}</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {[
-                  { id: 'uploader', label: `1. Add All Your Law PDFs (${corpus.length})` },
+                  { id: 'uploader', label: `1. Bare Act PDFs (${totalIndexedDisplay})` },
                   { id: 'unanswered', label: `2. Unanswered Log (${unansweredLogs.length})` },
                   { id: 'mathlab', label: '3. Glass-Box AI/ML Math Lab' },
                   { id: 'ledger', label: `4. Two-Way Case Ledger (${caseLedger.length})` }
                 ].map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setVaultTab(t.id as typeof vaultTab)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                      vaultTab === t.id
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'bg-[#121c31] text-slate-300'
-                    }`}
-                  >
+                  <button key={t.id} onClick={() => setVaultTab(t.id as typeof vaultTab)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${vaultTab === t.id ? 'bg-amber-500 text-slate-950' : 'bg-[#121c31] text-slate-300'}`}>
                     {t.label}
                   </button>
                 ))}
-                <button
-                  onClick={() => setIsVaultOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                >
-                  Close Vault ✕
-                </button>
+                <button onClick={() => setIsVaultOpen(false)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">Close Vault ✕</button>
               </div>
             </div>
 
@@ -1171,90 +1126,32 @@ export default function NyayaLogicCleanApp() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="bg-[#070b14] border border-amber-500/40 rounded-xl p-5 space-y-4">
                   <h3 className="text-sm font-bold text-amber-400 flex items-center gap-2">
-                    <Upload className="w-4 h-4" />
-                    How to Load All 16+ of Your Downloaded Law PDFs
+                    <Upload className="w-4 h-4" /> Permanent unpdf Compiler (/raw-pdfs)
                   </h3>
-
                   <div className="space-y-2 border-b border-[#182338] pb-4">
-                    <div className="text-xs font-bold text-white">
-                      Method A (Permanent Folder): Drop PDFs into <code className="text-amber-300">C:Usersluhitlegal-chatbotaw-pdfs</code>
-                    </div>
-                    <p className="text-xs text-slate-400">
-                      Copy-paste all your downloaded PDFs into the <code className="text-slate-200">raw-pdfs</code> folder inside your project, then click this button:
-                    </p>
-                    <button
-                      onClick={handleScanLocalRawPdfsFolder}
-                      className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
-                    >
-                      Scan /raw-pdfs Folder &amp; Index All PDFs Now
+                    <div className="text-xs font-bold text-white">Drop any new Bare Act PDFs into <code className="text-amber-300">raw-pdfs/</code> and click recompile:</div>
+                    <button onClick={handleScanLocalRawPdfsFolder} className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+                      Recompile /raw-pdfs Permanently (unpdf)
                     </button>
                   </div>
-
                   <div className="space-y-2">
-                    <div className="text-xs font-bold text-white">
-                      Method B (Direct Browser Select): Pick All PDFs with Ctrl+A
-                    </div>
-                    <input
-                      type="file"
-                      accept=".pdf"
-                      multiple
-                      onChange={handleBrowserPdfUpload}
-                      className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer"
-                    />
+                    <div className="text-xs font-bold text-white">Quick Browser Select (Session Only):</div>
+                    <input type="file" accept=".pdf" multiple onChange={handleBrowserPdfUpload} className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer" />
                   </div>
-
-                  {pdfUploadStatus && (
-                    <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300 font-medium">
-                      {pdfUploadStatus}
-                    </div>
-                  )}
+                  {pdfUploadStatus && <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300 font-medium">{pdfUploadStatus}</div>}
                 </div>
 
                 <div className="bg-[#070b14] border border-[#1c2841] rounded-xl p-5 space-y-3 text-xs">
                   <h3 className="text-sm font-bold text-white">+ Add Custom Law Section Card</h3>
-                  <input
-                    type="text"
-                    placeholder="Act Name (e.g., CGST Act, 2017)"
-                    value={newLawActName}
-                    onChange={(e) => setNewLawActName(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Section Number (e.g., Section 132)"
-                    value={newLawSectionNum}
-                    onChange={(e) => setNewLawSectionNum(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Rule Title"
-                    value={newLawTitle}
-                    onChange={(e) => setNewLawTitle(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
-                  <textarea
-                    rows={2}
-                    placeholder="Primary statutory rule & punishment..."
-                    value={newLawSummary}
-                    onChange={(e) => setNewLawSummary(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Keywords (comma separated)"
-                    value={newLawKeywords}
-                    onChange={(e) => setNewLawKeywords(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white"
-                  />
+                  <input type="text" placeholder="Act Name" value={newLawActName} onChange={(e) => setNewLawActName(e.target.value)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                  <input type="text" placeholder="Section Number" value={newLawSectionNum} onChange={(e) => setNewLawSectionNum(e.target.value)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                  <input type="text" placeholder="Rule Title" value={newLawTitle} onChange={(e) => setNewLawTitle(e.target.value)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                  <textarea rows={2} placeholder="Primary statutory rule..." value={newLawSummary} onChange={(e) => setNewLawSummary(e.target.value)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                  <input type="text" placeholder="Keywords (comma separated)" value={newLawKeywords} onChange={(e) => setNewLawKeywords(e.target.value)} className="w-full px-3 py-2 rounded bg-[#0c1322] border border-[#243454] text-white" />
                   <button
                     onClick={() => {
                       if (!newLawTitle.trim()) return;
-                      const parsed = parseBareActTextIntoSections(
-                        `Section 1. ${newLawTitle}. ${newLawSummary}`,
-                        newLawActName || 'Custom Act',
-                        corpus
-                      );
+                      const parsed = parseBareActTextIntoSections(`Section 1. ${newLawTitle}. ${newLawSummary}`, newLawActName || 'Custom Act', corpus);
                       setCorpus((prev) => [...parsed.newSections, ...prev]);
                       setNewLawTitle('');
                       setNewLawSummary('');
@@ -1271,16 +1168,10 @@ export default function NyayaLogicCleanApp() {
             {vaultTab === 'unanswered' && (
               <div className="space-y-4 text-xs">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-300">
-                    Queries with &lt;25% confidence or marked unresolved by visitors:
-                  </span>
+                  <span className="text-slate-300">Persisted automatically in localStorage across page refreshes:</span>
                   <button
                     onClick={() => {
-                      const csv =
-                        'Query,Timestamp,Score,Reason,Count\n' +
-                        unansweredLogs
-                          .map((u) => `"${u.query}","${u.timestamp}",${u.topMatchScore},"${u.reason}",${u.count}`)
-                          .join('\n');
+                      const csv = 'Query,Timestamp,Score,Reason,Count\n' + unansweredLogs.map((u) => `"${u.query}","${u.timestamp}",${u.topMatchScore},"${u.reason}",${u.count}`).join('\n');
                       const blob = new Blob([csv], { type: 'text/csv' });
                       const a = document.createElement('a');
                       a.href = URL.createObjectURL(blob);
@@ -1327,42 +1218,26 @@ export default function NyayaLogicCleanApp() {
                     <div className="font-bold text-indigo-300 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5" /> Live BM25 Hyperparameters (k1 = {bm25K1}, b = {bm25B})
                     </div>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="3.0"
-                      step="0.1"
-                      value={bm25K1}
-                      onChange={(e) => setBm25K1(Number(e.target.value))}
-                      className="w-full"
-                    />
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1.0"
-                      step="0.05"
-                      value={bm25B}
-                      onChange={(e) => setBm25B(Number(e.target.value))}
-                      className="w-full"
-                    />
+                    <input type="range" min="0.5" max="3.0" step="0.1" value={bm25K1} onChange={(e) => setBm25K1(Number(e.target.value))} className="w-full" />
+                    <input type="range" min="0.1" max="1.0" step="0.05" value={bm25B} onChange={(e) => setBm25B(Number(e.target.value))} className="w-full" />
                   </div>
                 </div>
                 <table className="w-full text-left border-collapse bg-[#070b14] rounded-xl overflow-hidden">
                   <thead>
                     <tr className="border-b border-[#182338] text-slate-400">
-                      <th className="py-2 px-3">Section</th>
-                      <th className="py-2 px-3">BM25 Score</th>
-                      <th className="py-2 px-3">Cosine Similarity</th>
+                      <th className="py-2 px-3">Matched Bare Act PDF Section</th>
+                      <th className="py-2 px-3">BM25 + Boost</th>
+                      <th className="py-2 px-3">Cosine</th>
                       <th className="py-2 px-3">Confidence</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {liveRag.matches.slice(0, 5).map((m) => (
-                      <tr key={m.section.id} className="border-b border-[#141d30]">
-                        <td className="py-2 px-3 text-white font-semibold">{m.section.sectionNumber}</td>
+                    {pdfMatches.map((m) => (
+                      <tr key={m.item.id} className="border-b border-[#141d30]">
+                        <td className="py-2 px-3 text-white font-semibold">{m.item.actName} — {m.item.sectionNumber}</td>
                         <td className="py-2 px-3 font-mono text-amber-300">{m.bm25Score}</td>
                         <td className="py-2 px-3 font-mono text-indigo-300">{m.cosineScore}</td>
-                        <td className="py-2 px-3 font-mono font-bold text-emerald-400">{m.combinedConfidencePct}%</td>
+                        <td className="py-2 px-3 font-mono font-bold text-emerald-400">{m.confidencePct}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1374,71 +1249,25 @@ export default function NyayaLogicCleanApp() {
               <div className="space-y-4 text-xs">
                 <div className="bg-[#070b14] p-4 rounded-xl border border-[#1c2841] space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-amber-400">+ Add Draft Case (Two-Way Rate ↔ Total Math)</span>
-                    <button
-                      onClick={() =>
-                        setNewLineItems((prev) => [
-                          ...prev,
-                          { item_name: 'Statutory Item', unit_type: 'Statutory Penalty', qty: 1, rate: 5000, total_amount: 5000 }
-                        ])
-                      }
-                      className="px-2.5 py-1 rounded bg-[#121c31] text-amber-300 font-semibold"
-                    >
+                    <span className="font-bold text-amber-400">+ Add Draft Case (Persisted in LocalStorage)</span>
+                    <button onClick={() => setNewLineItems((prev) => [...prev, { item_name: 'Statutory Item', unit_type: 'Statutory Penalty', qty: 1, rate: 5000, total_amount: 5000 }])} className="px-2.5 py-1 rounded bg-[#121c31] text-amber-300 font-semibold">
                       + Add Line Item
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Client / Case Name"
-                      value={newClientName}
-                      onChange={(e) => setNewClientName(e.target.value)}
-                      className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Statute Section"
-                      value={newStatutorySection}
-                      onChange={(e) => setNewStatutorySection(e.target.value)}
-                      className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white"
-                    />
+                    <input type="text" placeholder="Client / Case Name" value={newClientName} onChange={(e) => setNewClientName(e.target.value)} className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                    <input type="text" placeholder="Statute Section" value={newStatutorySection} onChange={(e) => setNewStatutorySection(e.target.value)} className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white" />
                   </div>
                   {newLineItems.map((it, idx) => (
                     <div key={idx} className="grid grid-cols-12 gap-2">
-                      <input
-                        type="text"
-                        value={it.item_name}
-                        onChange={(e) => updateLineItemTwoWay(idx, 'item_name', e.target.value)}
-                        className="col-span-5 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white"
-                      />
-                      <input
-                        type="number"
-                        value={it.qty}
-                        onChange={(e) => updateLineItemTwoWay(idx, 'qty', e.target.value)}
-                        className="col-span-2 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white"
-                      />
-                      <input
-                        type="number"
-                        value={it.rate}
-                        onChange={(e) => updateLineItemTwoWay(idx, 'rate', e.target.value)}
-                        className="col-span-2 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-amber-300"
-                      />
-                      <input
-                        type="number"
-                        value={it.total_amount}
-                        onChange={(e) => updateLineItemTwoWay(idx, 'total_amount', e.target.value)}
-                        className="col-span-3 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-emerald-300 font-bold"
-                      />
+                      <input type="text" value={it.item_name} onChange={(e) => updateLineItemTwoWay(idx, 'item_name', e.target.value)} className="col-span-5 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                      <input type="number" value={it.qty} onChange={(e) => updateLineItemTwoWay(idx, 'qty', e.target.value)} className="col-span-2 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white" />
+                      <input type="number" value={it.rate} onChange={(e) => updateLineItemTwoWay(idx, 'rate', e.target.value)} className="col-span-2 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-amber-300" />
+                      <input type="number" value={it.total_amount} onChange={(e) => updateLineItemTwoWay(idx, 'total_amount', e.target.value)} className="col-span-3 px-2 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-emerald-300 font-bold" />
                     </div>
                   ))}
                   <div className="flex justify-between items-center">
-                    <input
-                      type="number"
-                      placeholder="Paid Upfront (₹)"
-                      value={newUpfrontPaid}
-                      onChange={(e) => setNewUpfrontPaid(Number(e.target.value) || 0)}
-                      className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white w-44"
-                    />
+                    <input type="number" placeholder="Paid Upfront (₹)" value={newUpfrontPaid} onChange={(e) => setNewUpfrontPaid(Number(e.target.value) || 0)} className="px-3 py-1.5 rounded bg-[#0c1322] border border-[#243454] text-white w-44" />
                     <button
                       onClick={() => {
                         const gross = newLineItems.reduce((s, i) => s + i.total_amount, 0);
@@ -1473,19 +1302,10 @@ export default function NyayaLogicCleanApp() {
                       <div>
                         <div className="font-bold text-white">{c.client_name}</div>
                         <div className="text-amber-400 text-[11px]">{c.statutory_section}</div>
-                        <div className="text-slate-400 text-[11px]">
-                          Total: ₹{c.gross_liability.toLocaleString('en-IN')} | Balance: ₹{c.remaining_exposure.toLocaleString('en-IN')}
-                        </div>
+                        <div className="text-slate-400 text-[11px]">Total: ₹{c.gross_liability.toLocaleString('en-IN')} | Balance: ₹{c.remaining_exposure.toLocaleString('en-IN')}</div>
                       </div>
                       {c.status === 'draft' ? (
-                        <button
-                          onClick={() =>
-                            setCaseLedger((prev) =>
-                              prev.map((x) => (x.id === c.id ? { ...x, status: 'confirmed' } : x))
-                            )
-                          }
-                          className="px-3 py-1 rounded bg-emerald-600 text-white font-bold"
-                        >
+                        <button onClick={() => setCaseLedger((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: 'confirmed' } : x)))} className="px-3 py-1 rounded bg-emerald-600 text-white font-bold">
                           Confirm
                         </button>
                       ) : (

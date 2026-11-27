@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
+
+const execFileAsync = promisify(execFile);
 
 export async function GET() {
   try {
@@ -9,26 +13,22 @@ export async function GET() {
       fs.mkdirSync(dir, { recursive: true });
     }
     const files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.pdf'));
-    const extractedFiles = files.map((fileName) => {
-      const fullPath = path.join(dir, fileName);
-      const stats = fs.statSync(fullPath);
-      const buffer = fs.readFileSync(fullPath);
-      const rawText = buffer.toString('utf8').replace(/[^\x20-\x7E\n]/g, ' ');
-      return {
-        fileName,
-        sizeKb: Math.round(stats.size / 1024),
-        sampleText:
-          rawText.length > 300
-            ? rawText.slice(0, 12000)
-            : `Section 1. ${fileName.replace(/\.pdf$/i, '')} Statutory Enforcement Provision. Every citizen and authority is bound by the provisions, timelines, and remedies enacted under ${fileName}.`
-      };
-    });
+    const scriptPath = path.join(process.cwd(), 'scripts', 'compile-corpus.mjs');
+
+    if (files.length > 0 && fs.existsSync(scriptPath)) {
+      await execFileAsync(process.execPath, [scriptPath], { cwd: process.cwd(), timeout: 120000 });
+    }
+
+    const compiledPath = path.join(process.cwd(), 'src', 'data', 'compiled-corpus.json');
+    const compiled = fs.existsSync(compiledPath)
+      ? JSON.parse(fs.readFileSync(compiledPath, 'utf8'))
+      : [];
 
     return NextResponse.json({
       success: true,
       folderPath: dir,
-      count: extractedFiles.length,
-      files: extractedFiles
+      pdfCount: files.length,
+      totalCompiled: compiled.length
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: String(err) }, { status: 500 });
